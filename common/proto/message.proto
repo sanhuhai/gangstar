@@ -1,0 +1,2423 @@
+// ============================================================================
+// message.proto
+// 模块间通信消息协议
+// 定义客户端-服务器、服务器各模块之间通信的消息结构
+// 按照模块分组，消息ID对应设计文档中的分配
+// ============================================================================
+
+syntax = "proto3";
+
+package gangstar.message;
+
+option cc_enable_arenas = true;
+
+// 引入GameData中的数据结构
+import "GameData.proto";
+
+// ============================================================================
+// 0. 基础/公共消息
+// ============================================================================
+
+// 消息头 - 所有消息的公共头部（二进制协议中使用，Protobuf内含时可选）
+message MsgHeader {
+    uint64 player_id = 1;           // 玩家ID
+    uint64 session_id = 2;          // 会话ID
+    uint32 msg_id = 3;              // 消息ID
+    uint32 seq = 4;                 // 序列号（用于请求-响应匹配）
+    uint32 timestamp = 5;           // 时间戳
+    uint32 error_code = 6;          // 错误码：0=成功
+}
+
+// 通用响应
+message CommonResp {
+    int32 code = 1;                 // 错误码
+    string message = 2;             // 错误信息
+}
+
+// 位置信息
+message Position {
+    float x = 1;
+    float y = 2;
+    float z = 3;
+    float facing = 4;               // 朝向角度
+}
+
+// 服务器信息
+message ServerInfo {
+    uint32 server_id = 1;           // 服务器ID
+    string server_name = 2;         // 服务器名
+    uint32 status = 3;              // 状态: 0=维护, 1=流畅, 2=繁忙, 3=爆满, 4=排队
+    uint32 online_count = 4;        // 在线人数
+    uint32 max_online = 5;          // 最大承载
+    string ip = 6;                  // IP地址
+    uint32 port = 7;                // 端口
+    bool is_new = 8;                // 是否新服
+    bool is_recommend = 9;          // 是否推荐
+}
+
+// 3D向量
+message Vec3 {
+    float x = 1;
+    float y = 2;
+    float z = 3;
+}
+
+// ============================================================================
+// 1. 网关层消息 (0x01xxxxxx)
+// ============================================================================
+
+// 握手请求
+message GatewayHandshakeReq {
+    uint32 client_version = 1;      // 客户端版本
+    string device_id = 2;           // 设备ID
+    string platform = 3;            // 平台
+}
+
+// 握手响应
+message GatewayHandshakeResp {
+    int32 code = 1;
+    string message = 2;
+    uint32 server_time = 3;
+    uint32 heartbeat_interval = 4;  // 心跳间隔(秒)
+    bytes session_key = 5;          // 会话密钥(加密用)
+}
+
+// 心跳请求
+message HeartbeatReq {
+    uint32 client_time = 1;
+    uint32 ping_seq = 2;            // Ping序号
+}
+
+// 心跳响应
+message HeartbeatResp {
+    uint32 server_time = 1;
+    uint32 ping_seq = 2;
+}
+
+// 踢下线通知
+message GatewayKickNtf {
+    uint32 reason = 1;              // 0=重复登录, 1=封号, 2=服务器关闭, 3=被GM踢
+    string message = 2;
+}
+
+// 断线重连通知
+message GatewayReconnectNtf {
+    uint64 session_id = 1;
+    uint32 scene_server_id = 2;     // 需要重连的场景服
+}
+
+// 服务器关闭通知
+message GatewayServerCloseNtf {
+    uint32 close_time = 1;          // 关闭倒计时(秒)
+    string message = 2;
+}
+
+// ============================================================================
+// 2. 登录服消息 (0x02xxxxxx)
+// ============================================================================
+
+// 登录请求
+message LoginReq {
+    string account_name = 1;
+    string password = 2;
+    string platform = 3;            // pc/mobile/web/steam
+    string device_id = 4;
+    string client_version = 5;
+    string token = 6;               // 第三方登录Token
+    uint32 login_type = 7;          // 0=账号密码, 1=手机号, 2=微信, 3=Apple, 4=游客
+}
+
+// 登录响应
+message LoginResp {
+    int32 code = 1;
+    string message = 2;
+    uint64 account_id = 3;
+    uint64 session_id = 4;
+    uint32 server_time = 5;
+    repeated PlayerBriefInfo players = 6;  // 角色列表
+    bool is_new_account = 7;        // 是否新账号
+    uint32 anti_addiction_status = 8; // 防沉迷状态: 0=正常, 1=未成年, 2=已认证
+}
+
+// 玩家简要信息
+message PlayerBriefInfo {
+    uint64 player_id = 1;
+    string player_name = 2;
+    uint32 level = 3;
+    uint32 vocation = 4;            // 职业
+    uint32 gender = 5;              // 性别
+    uint32 last_login_time = 6;
+    uint32 avatar_id = 7;           // 头像ID
+    uint32 server_id = 8;
+}
+
+// 排队状态查询
+message LoginQueueReq {
+    uint64 account_id = 1;
+}
+
+// 排队通知
+message LoginQueueNtf {
+    uint32 position = 1;            // 当前排队位置
+    uint32 estimated_time = 2;      // 预计等待时间(秒)
+    uint32 total_count = 3;         // 总排队人数
+}
+
+// 创建角色请求
+message CreatePlayerReq {
+    string player_name = 1;
+    uint32 vocation = 2;
+    uint32 gender = 3;
+    uint32 avatar_id = 4;
+    bytes customize_data = 5;       // 捏脸/外观数据
+}
+
+// 创建角色响应
+message CreatePlayerResp {
+    int32 code = 1;
+    string message = 2;
+    uint64 player_id = 3;
+}
+
+// 删除角色请求
+message DeletePlayerReq {
+    uint64 player_id = 1;
+}
+
+// 删除角色响应
+message DeletePlayerResp {
+    int32 code = 1;
+    string message = 2;
+}
+
+// 选择角色进入游戏请求
+message SelectPlayerReq {
+    uint64 player_id = 1;
+}
+
+// 进入游戏响应
+message SelectPlayerResp {
+    int32 code = 1;
+    string message = 2;
+    gamedata.PlayerData player_info = 3;
+    gamedata.BagData bag_info = 4;
+    gamedata.EquipData equip_info = 5;
+    gamedata.PlayerQuestData quest_info = 6;
+    string scene_ip = 7;            // 场景服IP
+    uint32 scene_port = 8;          // 场景服端口
+    uint64 scene_token = 9;         // 场景服连接Token
+    uint32 server_time = 10;
+}
+
+// 断线重连请求
+message ReconnectReq {
+    uint64 session_id = 1;
+    uint64 player_id = 2;
+}
+
+// 重连响应
+message ReconnectResp {
+    int32 code = 1;
+    string message = 2;
+    bool need_relogin = 3;          // 是否需要重新登录
+    string scene_ip = 4;
+    uint32 scene_port = 5;
+    uint64 scene_token = 6;
+    // 断线期间错过的消息
+    repeated bytes pending_messages = 7;
+}
+
+// 登出请求
+message LogoutReq {
+    uint64 player_id = 1;
+    uint32 reason = 2;              // 0=正常登出, 1=切换角色, 2=切换服务器
+}
+
+// 实名认证请求
+message VerifyRealNameReq {
+    string real_name = 1;
+    string id_card = 2;
+}
+
+// 实名认证响应
+message VerifyRealNameResp {
+    int32 code = 1;
+    string message = 2;
+    bool verified = 3;
+    uint32 age = 4;
+}
+
+// ============================================================================
+// 3. 大厅服消息 (0x03xxxxxx)
+// ============================================================================
+
+// 进入大厅请求
+message EnterLobbyReq {
+    uint64 player_id = 1;
+}
+
+// 进入大厅响应
+message EnterLobbyResp {
+    int32 code = 1;
+    string message = 2;
+    Position spawn_pos = 3;         // 出生点
+    repeated PlayerBriefInfo nearby_players = 4;
+}
+
+// 服务器列表通知
+message ServerListNtf {
+    repeated ServerInfo servers = 1;
+}
+
+// 玩家进入大厅广播
+message PlayerEnterLobbyNtf {
+    uint64 player_id = 1;
+    string player_name = 2;
+    uint32 level = 3;
+    uint32 vocation = 4;
+    Position pos = 5;
+}
+
+// 玩家离开大厅广播
+message PlayerLeaveLobbyNtf {
+    uint64 player_id = 1;
+}
+
+// 切换服务器请求
+message ChangeServerReq {
+    uint32 target_server_id = 1;
+}
+
+// 切换服务器响应
+message ChangeServerResp {
+    int32 code = 1;
+    string message = 2;
+    string ip = 3;
+    uint32 port = 4;
+    uint64 token = 5;
+}
+
+// 进入场景请求
+message EnterSceneReq {
+    uint32 scene_id = 1;
+}
+
+// 进入场景响应
+message EnterSceneResp {
+    int32 code = 1;
+    string message = 2;
+    string ip = 3;
+    uint32 port = 4;
+    uint64 token = 5;
+}
+
+// ============================================================================
+// 4. 场景服消息 (0x04xxxxxx)
+// ============================================================================
+
+// 进入场景请求
+message EnterSceneReq2 {
+    uint64 player_id = 1;
+    uint64 token = 2;
+    uint32 scene_id = 3;
+}
+
+// 进入场景响应
+message EnterSceneResp2 {
+    int32 code = 1;
+    string message = 2;
+    Position spawn_pos = 3;
+    uint32 scene_id = 4;
+    repeated PlayerEnterSceneNtf players = 5;   // 场景内已有玩家
+    repeated NpcInfo npcs = 6;                  // 场景内NPC
+    repeated MonsterInfo monsters = 7;          // 场景内怪物
+}
+
+// NPC信息
+message NpcInfo {
+    uint64 npc_id = 1;
+    uint32 npc_type = 2;
+    string npc_name = 3;
+    Position pos = 4;
+}
+
+// 怪物信息
+message MonsterInfo {
+    uint64 monster_id = 1;
+    uint32 monster_type = 2;
+    string monster_name = 3;
+    Position pos = 4;
+    uint32 level = 5;
+    int64 hp = 6;
+    int64 max_hp = 7;
+}
+
+// 离开场景请求
+message LeaveSceneReq {
+    uint64 player_id = 1;
+    uint32 reason = 2;
+}
+
+// 玩家进入场景通知（广播给周围玩家）
+message PlayerEnterSceneNtf {
+    uint64 player_id = 1;
+    string player_name = 2;
+    uint32 vocation = 3;
+    uint32 level = 4;
+    Position pos = 5;
+    uint32 guild_id = 6;
+    string guild_name = 7;
+    uint32 avatar_id = 8;
+    uint32 title_id = 9;
+    uint32 appearance = 10;         // 外观/装备外观
+}
+
+// 玩家离开场景通知
+message PlayerLeaveSceneNtf {
+    uint64 player_id = 1;
+    uint32 reason = 2;
+}
+
+// 移动请求
+message MoveReq {
+    Position target_pos = 1;
+    uint32 move_type = 2;           // 0=走, 1=跑, 2=骑乘
+    uint32 seq = 3;                 // 移动序号(客户端预测用)
+}
+
+// 移动广播
+message MoveNtf {
+    uint64 player_id = 1;
+    Position pos = 2;
+    uint32 move_type = 3;
+    uint32 seq = 4;
+    uint32 timestamp = 5;
+    Vec3 velocity = 6;              // 速度向量
+}
+
+// 位置快照同步（低频全量，用于校正）
+message PositionSyncNtf {
+    uint64 player_id = 1;
+    Position pos = 2;
+    uint32 timestamp = 3;
+}
+
+// 跳跃请求
+message JumpReq {
+    Vec3 velocity = 1;
+}
+
+// 跳跃广播
+message JumpNtf {
+    uint64 player_id = 1;
+    Position pos = 2;
+    Vec3 velocity = 3;
+    uint32 timestamp = 4;
+}
+
+// 传送请求
+message TeleportReq {
+    uint32 target_scene_id = 1;
+    Position target_pos = 2;
+}
+
+// 传送响应
+message TeleportResp {
+    int32 code = 1;
+    string message = 2;
+}
+
+// 传送通知
+message TeleportNtf {
+    uint64 player_id = 1;
+    uint32 target_scene_id = 2;
+    Position target_pos = 3;
+}
+
+// 交互请求(NPC/物体)
+message InteractReq {
+    uint64 target_id = 1;
+    uint32 interact_type = 2;       // 0=对话, 1=采集, 2=使用
+}
+
+// 交互响应
+message InteractResp {
+    int32 code = 1;
+    string message = 2;
+    uint32 interact_type = 3;
+    // 对话数据
+    NpcDialogData dialog = 4;
+}
+
+// NPC对话数据
+message NpcDialogData {
+    uint32 dialog_id = 1;
+    string npc_name = 2;
+    string content = 3;
+    repeated DialogOption options = 4;
+}
+
+// 对话选项
+message DialogOption {
+    uint32 option_id = 1;
+    string text = 2;
+    uint32 next_dialog_id = 3;
+    uint32 action_type = 4;         // 0=继续, 1=接任务, 2=商店, 3=传送
+}
+
+// NPC对话请求
+message NpcDialogReq {
+    uint64 npc_id = 1;
+    uint32 dialog_id = 2;
+    uint32 option_id = 3;
+}
+
+// NPC对话响应
+message NpcDialogResp {
+    int32 code = 1;
+    string message = 2;
+    NpcDialogData dialog = 3;
+}
+
+// 实体出现通知(AOI进入)
+message EntityAppearNtf {
+    uint64 entity_id = 1;
+    uint32 entity_type = 2;         // 1=玩家, 2=怪物, 3=NPC, 4=掉落物
+    string entity_name = 3;
+    Position pos = 4;
+    // 实体额外数据
+    oneof entity_data {
+        PlayerEnterSceneNtf player_data = 10;
+        MonsterInfo monster_data = 11;
+        NpcInfo npc_data = 12;
+    }
+}
+
+// 实体消失通知(AOI离开)
+message EntityDisappearNtf {
+    uint64 entity_id = 1;
+    uint32 reason = 2;              // 0=离开视野, 1=死亡, 2=销毁
+}
+
+// 属性变化广播
+message AttributeChangeNtf {
+    uint64 entity_id = 1;
+    map<uint32, int64> attrs = 2;   // attr_id -> value
+}
+
+// ============================================================================
+// 4.7 跨区域迁移消息 (服务间)
+// ============================================================================
+
+// 跨区预进入请求
+message ScenePreEnterReq {
+    uint64 player_id = 1;
+    uint64 account_id = 2;
+    bytes player_data = 3;          // 玩家数据序列化
+    Position enter_pos = 4;
+    uint64 from_scene_id = 5;
+}
+
+// 跨区预进入确认
+message ScenePreEnterAck {
+    int32 code = 1;
+    string message = 2;
+    uint64 token = 3;
+}
+
+// 跨区迁移指令
+message SceneTransferNtf {
+    uint64 player_id = 1;
+    string target_ip = 2;
+    uint32 target_port = 3;
+    uint64 token = 4;
+    Position target_pos = 5;
+}
+
+// ============================================================================
+// 5. 战斗服消息 (0x05xxxxxx)
+// ============================================================================
+
+// 进入战斗副本
+message BattleEnterReq {
+    uint64 battle_id = 1;
+    uint32 battle_type = 2;         // 1=PVE副本, 2=PVP竞技场, 3=公会战
+}
+
+// 进入战斗响应
+message BattleEnterResp {
+    int32 code = 1;
+    string message = 2;
+    uint64 battle_id = 3;
+    repeated BattlePlayerInfo players = 4;   // 所有玩家信息
+    uint32 countdown = 5;           // 开始倒计时
+}
+
+// 战斗玩家信息
+message BattlePlayerInfo {
+    uint64 player_id = 1;
+    string player_name = 2;
+    uint32 level = 3;
+    uint32 vocation = 4;
+    uint32 team_id = 5;             // 队伍/阵营ID
+    int64 hp = 6;
+    int64 max_hp = 7;
+    int64 mp = 8;
+    int64 max_mp = 9;
+    Position pos = 10;
+}
+
+// 离开战斗
+message BattleLeaveReq {
+    uint64 battle_id = 1;
+}
+
+// 战斗开始通知
+message BattleStartNtf {
+    uint64 battle_id = 1;
+    uint32 battle_type = 2;
+    uint32 time_limit = 3;          // 时限(秒)
+}
+
+// 战斗结束通知
+message BattleEndNtf {
+    uint64 battle_id = 1;
+    uint32 winner_team = 2;         // 获胜阵营
+    bool is_win = 3;                // 自己是否获胜
+    repeated BattlePlayerResult results = 4;
+    BattleReward reward = 5;
+}
+
+// 战斗玩家结算
+message BattlePlayerResult {
+    uint64 player_id = 1;
+    uint32 team_id = 2;
+    uint32 kill_count = 3;          // 击杀数
+    uint32 death_count = 4;         // 死亡数
+    uint32 assist_count = 5;        // 助攻数
+    uint32 damage_dealt = 6;        // 造成伤害
+    uint32 damage_taken = 7;        // 承受伤害
+    uint32 score = 8;               // 评分
+    uint32 rank = 9;                // 排名
+}
+
+// 战斗奖励
+message BattleReward {
+    int64 exp = 1;
+    int64 gold = 2;
+    int64 diamond = 3;
+    repeated uint64 item_ids = 4;
+    repeated uint32 item_counts = 5;
+    uint32 rank_point_change = 6;   // 段位分变化
+}
+
+// 战斗倒计时
+message BattleCountdownNtf {
+    uint32 countdown = 1;
+}
+
+// 帧输入请求
+message BattleFrameInputReq {
+    uint64 battle_id = 1;
+    uint32 frame = 2;               // 帧号
+    bytes input_data = 3;           // 操作指令序列化
+}
+
+// 帧数据广播
+message BattleFrameDataNtf {
+    uint64 battle_id = 1;
+    uint32 frame = 2;
+    repeated bytes player_inputs = 3;   // 所有玩家输入
+    repeated BattleEntityState states = 4;  // 实体状态
+}
+
+// 战斗实体状态
+message BattleEntityState {
+    uint64 entity_id = 1;
+    Position pos = 2;
+    Vec3 velocity = 3;
+    int64 hp = 4;
+    uint32 action_state = 5;        // 动作状态
+    repeated uint32 buffs = 6;      // 当前Buff列表
+}
+
+// 释放技能请求
+message CastSkillReq {
+    uint64 battle_id = 1;
+    uint32 skill_id = 2;
+    uint64 target_id = 3;
+    Position target_pos = 4;        // AOE目标位置
+    uint32 seq = 5;
+}
+
+// 技能释放广播
+message CastSkillNtf {
+    uint64 caster_id = 1;
+    uint32 skill_id = 2;
+    uint64 target_id = 3;
+    Position target_pos = 4;
+    uint32 cast_time = 5;           // 施法时间(ms)
+    uint32 seq = 6;
+}
+
+// 技能命中
+message SkillHitNtf {
+    uint64 caster_id = 1;
+    uint64 target_id = 2;
+    uint32 skill_id = 3;
+    int64 damage = 4;
+    bool is_crit = 5;
+    bool is_miss = 6;
+}
+
+// Buff添加
+message BuffAddNtf {
+    uint64 target_id = 1;
+    uint32 buff_id = 2;
+    uint32 duration = 3;            // 持续时间(ms)
+    uint32 stacks = 4;              // 层数
+    uint64 caster_id = 5;
+}
+
+// Buff移除
+message BuffRemoveNtf {
+    uint64 target_id = 1;
+    uint32 buff_id = 2;
+    uint32 reason = 3;              // 0=结束, 1=被驱散, 2=死亡
+}
+
+// 伤害飘字
+message DamageNtf {
+    uint64 target_id = 1;
+    uint64 attacker_id = 2;
+    int64 damage = 3;
+    uint32 damage_type = 4;         // 1=物理, 2=魔法, 3=真实
+    bool is_crit = 5;
+    bool is_miss = 6;
+    Position pos = 7;
+}
+
+// 治疗飘字
+message HealNtf {
+    uint64 target_id = 1;
+    uint64 caster_id = 2;
+    int64 heal = 3;
+    bool is_crit = 4;
+    Position pos = 5;
+}
+
+// 死亡通知
+message DeathNtf {
+    uint64 target_id = 1;
+    uint64 killer_id = 2;
+    uint32 kill_skill_id = 3;
+}
+
+// 复活通知
+message ReviveNtf {
+    uint64 target_id = 1;
+    Position revive_pos = 2;
+    uint32 revive_type = 3;         // 1=原地, 2=复活点
+}
+
+// 战斗奖励通知
+message BattleRewardNtf {
+    BattleReward reward = 1;
+}
+
+// ============================================================================
+// 6. 匹配服消息 (0x06xxxxxx)
+// ============================================================================
+
+// 开始匹配
+message MatchReq {
+    uint32 match_type = 1;          // 1=1v1, 2=3v3, 3=5v5, 4=副本, 5=公会战
+    uint32 game_mode = 2;           // 游戏模式
+    repeated uint64 team_members = 3; // 组队成员(单人则只有自己)
+}
+
+// 取消匹配
+message MatchCancelReq {
+    uint32 match_type = 1;
+}
+
+// 确认进入
+message MatchConfirmReq {
+    uint64 match_id = 1;
+    bool confirmed = 2;
+}
+
+// 准备就绪
+message MatchReadyReq {
+    uint64 match_id = 1;
+    bool ready = 2;
+}
+
+// 匹配队列状态通知
+message MatchQueueNtf {
+    uint32 match_type = 1;
+    uint32 position = 2;            // 队列位置
+    uint32 estimated_time = 3;      // 预计等待时间
+    uint32 matched_count = 4;       // 已匹配人数
+    uint32 required_count = 5;      // 需要人数
+}
+
+// 匹配成功通知
+message MatchFoundNtf {
+    uint64 match_id = 1;
+    uint32 match_type = 2;
+    repeated MatchPlayerInfo teammates = 3;   // 队友
+    repeated MatchPlayerInfo enemies = 4;     // 对手
+    uint32 countdown = 5;           // 确认倒计时
+}
+
+// 匹配玩家信息
+message MatchPlayerInfo {
+    uint64 player_id = 1;
+    string player_name = 2;
+    uint32 level = 3;
+    uint32 rank_point = 4;
+    uint32 avatar_id = 5;
+}
+
+// 准备开始倒计时
+message MatchReadyStartNtf {
+    uint64 match_id = 1;
+    uint32 countdown = 2;
+    string battle_ip = 3;
+    uint32 battle_port = 4;
+    uint64 battle_token = 5;
+}
+
+// 组队匹配邀请
+message TeamMatchInviteReq {
+    uint64 target_id = 1;
+    uint32 match_type = 2;
+}
+
+// 邀请响应
+message TeamMatchInviteResp {
+    int32 code = 1;
+    string message = 2;
+}
+
+// 收到组队邀请
+message TeamMatchInviteNtf {
+    uint64 inviter_id = 1;
+    string inviter_name = 2;
+    uint32 match_type = 3;
+    uint32 expire_time = 4;
+}
+
+// ============================================================================
+// 7. 聊天服消息 (0x07xxxxxx)
+// ============================================================================
+
+// 聊天频道类型
+enum ChatChannel {
+    CHANNEL_WORLD = 0;        // 世界频道
+    CHANNEL_SCENE = 1;        // 场景频道
+    CHANNEL_GUILD = 2;        // 公会频道
+    CHANNEL_TEAM = 3;         // 组队频道
+    CHANNEL_WHISPER = 4;      // 私聊
+    CHANNEL_SYSTEM = 5;       // 系统
+    CHANNEL_HORN = 6;         // 喇叭
+    CHANNEL_CROSS_SERVER = 7; // 跨服
+}
+
+// 发送聊天
+message ChatReq {
+    ChatChannel channel = 1;
+    string content = 2;
+    uint64 target_id = 3;           // 私聊目标ID
+    repeated uint64 item_ids = 4;   // 附带物品链接
+    uint32 voice_duration = 5;      // 语音时长(0=文字)
+    bytes voice_data = 6;           // 语音数据
+}
+
+// 聊天广播
+message ChatNtf {
+    ChatChannel channel = 1;
+    uint64 sender_id = 2;
+    string sender_name = 3;
+    uint32 sender_level = 4;
+    uint32 sender_vocation = 5;
+    string content = 6;
+    uint32 send_time = 7;
+    uint64 target_id = 8;           // 私聊目标
+    uint32 sender_guild_id = 9;
+    string sender_guild_name = 10;
+    string sender_avatar = 11;
+    repeated ChatItemLink items = 12;
+}
+
+// 聊天物品链接
+message ChatItemLink {
+    uint64 item_id = 1;
+    uint32 item_config_id = 2;
+    string item_name = 3;
+    uint32 quality = 4;
+}
+
+// 私聊发送
+message WhisperReq {
+    uint64 target_id = 1;
+    string content = 2;
+}
+
+// 私聊接收通知
+message WhisperNtf {
+    ChatNtf chat = 1;
+}
+
+// 历史消息通知
+message ChatHistoryNtf {
+    ChatChannel channel = 1;
+    repeated ChatNtf messages = 2;
+}
+
+// 加入频道
+message JoinChannelReq {
+    ChatChannel channel = 1;
+}
+
+// 离开频道
+message LeaveChannelReq {
+    ChatChannel channel = 1;
+}
+
+// 系统消息
+message SystemMessageNtf {
+    uint32 msg_type = 1;            // 1=公告, 2=奖励, 3=提示, 4=警告
+    string content = 2;
+    repeated string params = 3;
+}
+
+// GM指令消息(GM通过聊天发送)
+message GmCommandNtf {
+    uint64 sender_gm_id = 1;
+    string command = 2;
+}
+
+// 喇叭广播
+message HornNtf {
+    ChatNtf chat = 1;
+    uint32 horn_type = 2;           // 大喇叭/小喇叭
+}
+
+// ============================================================================
+// 8. 逻辑服/物品/经济消息 (0x08xxxxxx / 0x0Fxxxxxx)
+// ============================================================================
+
+// 使用物品
+message UseItemReq {
+    uint64 item_uid = 1;            // 物品唯一ID
+    uint32 count = 2;
+    uint64 target_id = 3;           // 使用目标
+}
+
+// 使用物品响应
+message UseItemResp {
+    int32 code = 1;
+    string message = 2;
+    repeated ItemChangeResult results = 3;
+}
+
+// 物品变化结果
+message ItemChangeResult {
+    uint64 item_uid = 1;
+    uint32 change_type = 2;         // 1=获得, 2=消耗, 3=更新
+    gamedata.ItemData item = 4;
+}
+
+// 移动物品
+message MoveItemReq {
+    uint32 from_pos = 1;
+    uint32 to_pos = 2;
+    uint32 count = 3;
+    uint32 bag_type = 4;            // 0=背包, 1=仓库, 2=公会仓库
+}
+
+// 移动物品响应
+message MoveItemResp {
+    int32 code = 1;
+    string message = 2;
+}
+
+// 装备物品
+message EquipItemReq {
+    uint64 item_uid = 1;
+    uint32 equip_slot = 2;
+}
+
+// 装备响应
+message EquipItemResp {
+    int32 code = 1;
+    string message = 2;
+    uint64 old_item_uid = 3;        // 被替换下来的装备
+}
+
+// 卸下装备
+message UnequipItemReq {
+    uint32 equip_slot = 1;
+}
+
+// 卸下响应
+message UnequipItemResp {
+    int32 code = 1;
+    string message = 2;
+    uint64 item_uid = 3;
+}
+
+// 背包更新通知
+message BagUpdateNtf {
+    repeated gamedata.ItemData changed_items = 1;
+    repeated uint64 removed_uids = 2;
+    int64 gold = 3;
+    int64 diamond = 4;
+    int64 bind_diamond = 5;
+}
+
+// 强化装备
+message EnhanceEquipReq {
+    uint64 item_uid = 1;
+    uint32 material_count = 2;      // 使用的保护石等材料
+    bool use_protect = 3;
+}
+
+// 强化响应
+message EnhanceEquipResp {
+    int32 code = 1;
+    string message = 2;
+    uint32 new_level = 3;
+    bool is_success = 4;
+    bool is_broken = 5;             // 是否降级
+    repeated uint64 consumed_items = 6;
+    int64 consumed_gold = 7;
+}
+
+// 升级通知
+message LevelUpNtf {
+    uint64 player_id = 1;
+    uint32 old_level = 2;
+    uint32 new_level = 3;
+    repeated ItemChangeResult rewards = 4;
+    int64 exp_gained = 5;
+    map<uint32, int64> attr_bonus = 6;  // 升级增加的属性
+}
+
+// 经验变化通知
+message ExpChangeNtf {
+    int64 add_exp = 1;
+    int64 current_exp = 2;
+    int64 max_exp = 3;
+}
+
+// 货币变化通知
+message CurrencyChangeNtf {
+    int64 gold_change = 1;
+    int64 diamond_change = 2;
+    int64 bind_diamond_change = 3;
+    int64 current_gold = 4;
+    int64 current_diamond = 5;
+    int64 current_bind_diamond = 6;
+    uint32 reason = 7;              // 变化原因
+}
+
+// 物品掉落广播(场景中)
+message ItemDropNtf {
+    uint64 drop_id = 1;
+    uint32 item_config_id = 2;
+    uint32 count = 3;
+    Position pos = 4;
+    uint64 owner_id = 5;            // 归属者(别人看不到或无法拾取)
+    uint32 quality = 6;
+}
+
+// 物品拾取通知
+message ItemPickupNtf {
+    uint64 drop_id = 1;
+    uint64 picker_id = 2;
+    gamedata.ItemData item = 3;
+}
+
+// ============================================================================
+// 9. 公会服消息 (0x09xxxxxx)
+// ============================================================================
+
+// 创建公会
+message CreateGuildReq {
+    string guild_name = 1;
+    string guild_manifesto = 2;     // 公会宣言
+    uint32 guild_flag = 3;          // 公会徽记
+}
+
+// 创建响应
+message CreateGuildResp {
+    int32 code = 1;
+    string message = 2;
+    uint64 guild_id = 3;
+}
+
+// 解散公会
+message DisbandGuildReq {
+    uint64 guild_id = 1;
+}
+
+// 申请加入
+message JoinGuildReq {
+    uint64 guild_id = 1;
+    string message = 2;             // 申请留言
+}
+
+// 收到入会申请
+message GuildJoinRequestNtf {
+    uint64 applicant_id = 1;
+    string applicant_name = 2;
+    uint32 applicant_level = 3;
+    uint32 applicant_vocation = 4;
+    string message = 5;
+    uint32 apply_time = 6;
+}
+
+// 同意入会
+message AcceptJoinReq {
+    uint64 applicant_id = 1;
+}
+
+// 拒绝入会
+message RejectJoinReq {
+    uint64 applicant_id = 1;
+    string reason = 2;
+}
+
+// 退出公会
+message LeaveGuildReq {
+    uint64 guild_id = 1;
+}
+
+// 踢出成员
+message KickMemberReq {
+    uint64 member_id = 1;
+    string reason = 2;
+}
+
+// 任命职位
+message AppointPositionReq {
+    uint64 member_id = 1;
+    uint32 position = 2;            // 1=会长, 2=副会长, 3=精英, 4=成员
+}
+
+// 公会信息通知
+message GuildInfoNtf {
+    uint64 guild_id = 1;
+    string guild_name = 2;
+    string guild_manifesto = 3;
+    uint32 guild_level = 4;
+    int64 guild_exp = 5;
+    uint64 leader_id = 6;
+    string leader_name = 7;
+    uint32 member_count = 8;
+    uint32 max_member = 9;
+    uint32 guild_flag = 10;
+    int64 guild_funds = 11;
+    uint32 create_time = 12;
+}
+
+// 成员列表通知
+message GuildMemberListNtf {
+    repeated GuildMemberInfo members = 1;
+}
+
+// 公会成员信息
+message GuildMemberInfo {
+    uint64 player_id = 1;
+    string player_name = 2;
+    uint32 level = 3;
+    uint32 vocation = 4;
+    uint32 position = 5;
+    uint32 contribution = 6;
+    uint32 online_status = 7;       // 0=离线, 1=在线
+    uint32 last_login_time = 8;
+}
+
+// 成员加入广播
+message MemberJoinNtf {
+    GuildMemberInfo member = 1;
+}
+
+// 成员离开广播
+message MemberLeaveNtf {
+    uint64 member_id = 1;
+    string member_name = 2;
+    uint32 reason = 3;              // 0=主动退出, 1=被踢
+}
+
+// 捐献贡献
+message ContributeReq {
+    uint32 contribute_type = 1;     // 1=金币, 2=钻石, 3=物品
+    int64 amount = 2;
+    uint64 item_uid = 3;
+}
+
+// 贡献变化通知
+message ContributeNtf {
+    uint64 member_id = 1;
+    int64 add_contribution = 2;
+    int64 total_contribution = 3;
+    int64 guild_funds_add = 4;
+}
+
+// 公会升级
+message GuildUpgradeReq {
+    uint64 guild_id = 1;
+}
+
+// 存入仓库
+message GuildWarehouseDepositReq {
+    uint64 item_uid = 1;
+    uint32 count = 2;
+}
+
+// 取出仓库
+message GuildWarehouseWithdrawReq {
+    uint64 item_uid = 1;
+    uint32 count = 2;
+}
+
+// 公会聊天
+message GuildChatReq {
+    string content = 1;
+}
+
+// 公会聊天广播
+message GuildChatNtf {
+    uint64 sender_id = 1;
+    string sender_name = 2;
+    string content = 3;
+    uint32 position = 4;
+    uint32 send_time = 5;
+}
+
+// 修改公告
+message ModifyNoticeReq {
+    string notice = 1;
+}
+
+// 公告变更通知
+message GuildNoticeNtf {
+    string notice = 1;
+}
+
+// ============================================================================
+// 10. 邮件服消息 (0x0Axxxxxx)
+// ============================================================================
+
+// 发送邮件(玩家间/系统)
+message SendMailReq {
+    repeated uint64 receiver_ids = 1;   // 接收者列表(单个为个人，多个为群发)
+    string title = 2;
+    string content = 3;
+    repeated MailAttachment attachments = 4;  // 附件
+    uint32 expire_days = 5;         // 过期天数(0=永久)
+    uint32 mail_type = 6;           // 1=个人邮件, 2=系统邮件, 3=GM邮件
+}
+
+// 邮件附件
+message MailAttachment {
+    uint32 attach_type = 1;         // 1=金币, 2=钻石, 3=物品
+    int64 amount = 2;
+    uint64 item_uid = 3;
+    uint32 item_config_id = 4;
+    uint32 item_count = 5;
+}
+
+// 发送响应
+message SendMailResp {
+    int32 code = 1;
+    string message = 2;
+    uint64 mail_id = 3;
+}
+
+// 获取邮件列表
+message GetMailListReq {
+    uint32 mail_type = 1;           // 0=全部, 1=未读, 2=已读, 3=有附件
+    uint32 page = 2;
+    uint32 page_size = 3;
+}
+
+// 邮件列表响应
+message GetMailListResp {
+    int32 code = 1;
+    string message = 2;
+    repeated MailInfo mails = 3;
+    uint32 total_count = 4;
+    uint32 unread_count = 5;
+}
+
+// 邮件信息
+message MailInfo {
+    uint64 mail_id = 1;
+    string title = 2;
+    string content = 3;
+    uint64 sender_id = 4;
+    string sender_name = 5;
+    uint32 send_time = 6;
+    bool is_read = 7;
+    bool has_attachment = 8;
+    bool attachment_claimed = 9;
+    uint32 expire_time = 10;
+    repeated MailAttachment attachments = 11;
+}
+
+// 阅读邮件
+message ReadMailReq {
+    uint64 mail_id = 1;
+}
+
+// 邮件已读通知
+message ReadMailNtf {
+    uint64 mail_id = 1;
+}
+
+// 领取附件
+message ClaimAttachmentReq {
+    uint64 mail_id = 1;
+}
+
+// 附件领取通知
+message ClaimAttachmentNtf {
+    uint64 mail_id = 1;
+    repeated ItemChangeResult items = 2;
+    int64 gold = 3;
+    int64 diamond = 4;
+}
+
+// 删除邮件
+message DeleteMailReq {
+    repeated uint64 mail_ids = 1;
+}
+
+// 删除响应
+message DeleteMailResp {
+    int32 code = 1;
+    string message = 2;
+}
+
+// 新邮件通知
+message NewMailNtf {
+    MailInfo mail = 1;
+}
+
+// 批量发送(GM/系统)
+message SendBatchMailReq {
+    string title = 1;
+    string content = 2;
+    repeated MailAttachment attachments = 3;
+    uint32 target_type = 4;         // 1=全服, 2=按等级, 3=按注册时间, 4=按名单
+    uint32 min_level = 5;
+    uint32 max_level = 6;
+    repeated uint64 player_ids = 7;
+    uint32 expire_days = 8;
+}
+
+// ============================================================================
+// 11. 任务服消息 (0x0Bxxxxxx)
+// ============================================================================
+
+// 任务状态
+enum QuestStatus {
+    QUEST_AVAILABLE = 0;      // 可接取
+    QUEST_IN_PROGRESS = 1;    // 进行中
+    QUEST_COMPLETED = 2;      // 已完成(可提交)
+    QUEST_FINISHED = 3;       // 已提交(完成)
+    QUEST_FAILED = 4;         // 失败
+}
+
+// 接取任务
+message AcceptQuestReq {
+    uint32 quest_id = 1;
+}
+
+// 接取响应
+message AcceptQuestResp {
+    int32 code = 1;
+    string message = 2;
+    QuestData quest = 3;
+}
+
+// 任务数据
+message QuestData {
+    uint32 quest_id = 1;
+    string quest_name = 2;
+    string quest_desc = 3;
+    QuestStatus status = 4;
+    repeated QuestObjective objectives = 5;
+    repeated QuestReward rewards = 6;
+    uint32 quest_type = 7;          // 1=主线, 2=支线, 3=日常, 4=周常, 5=活动
+}
+
+// 任务目标
+message QuestObjective {
+    uint32 objective_id = 1;
+    string desc = 2;
+    uint32 target_type = 3;         // 1=击杀, 2=收集, 3=到达, 4=对话, 5=使用物品
+    uint32 target_id = 4;
+    uint32 current_count = 5;
+    uint32 required_count = 6;
+    bool is_completed = 7;
+}
+
+// 任务奖励
+message QuestReward {
+    uint32 reward_type = 1;         // 1=经验, 2=金币, 3=钻石, 4=物品
+    int64 amount = 2;
+    uint32 item_config_id = 3;
+    uint32 item_count = 4;
+}
+
+// 放弃任务
+message AbandonQuestReq {
+    uint32 quest_id = 1;
+}
+
+// 提交任务
+message CompleteQuestReq {
+    uint32 quest_id = 1;
+    uint32 npc_id = 2;              // 提交NPC
+}
+
+// 提交响应
+message CompleteQuestResp {
+    int32 code = 1;
+    string message = 2;
+    uint32 quest_id = 3;
+    repeated QuestReward rewards = 4;
+    uint32 next_quest_id = 5;       // 自动接取的下个任务
+}
+
+// 获取任务列表
+message GetQuestListReq {
+    uint32 quest_type = 1;          // 0=全部, 1=进行中, 2=可提交, 3=已完成
+}
+
+// 任务列表响应
+message GetQuestListResp {
+    int32 code = 1;
+    string message = 2;
+    repeated QuestData in_progress = 3;
+    repeated QuestData completed = 4;
+    repeated uint32 available_quests = 5;
+}
+
+// 获取任务详情
+message GetQuestDetailReq {
+    uint32 quest_id = 1;
+}
+
+// 任务详情响应
+message GetQuestDetailResp {
+    int32 code = 1;
+    string message = 2;
+    QuestData quest = 3;
+}
+
+// 任务进度更新通知
+message QuestProgressNtf {
+    uint32 quest_id = 1;
+    uint32 objective_id = 2;
+    uint32 current_count = 3;
+    uint32 required_count = 4;
+    bool is_completed = 5;
+}
+
+// 任务可提交通知
+message QuestCompleteNtf {
+    uint32 quest_id = 1;
+    string quest_name = 2;
+}
+
+// 任务奖励通知
+message QuestRewardNtf {
+    uint32 quest_id = 1;
+    repeated QuestReward rewards = 2;
+}
+
+// 获取日常任务
+message GetDailyQuestsReq {
+}
+
+// 日常重置通知
+message DailyResetNtf {
+    uint32 reset_type = 1;          // 1=日常, 2=周常
+    repeated QuestData new_quests = 2;
+}
+
+// ============================================================================
+// 12. 社交服消息 (0x0Cxxxxxx)
+// ============================================================================
+
+// 好友信息
+message FriendInfo {
+    uint64 player_id = 1;
+    string player_name = 2;
+    uint32 level = 3;
+    uint32 vocation = 4;
+    uint32 online_status = 5;       // 0=离线, 1=在线
+    uint32 intimacy = 6;            // 亲密度
+    uint32 last_login_time = 7;
+    uint32 avatar_id = 8;
+    uint32 guild_id = 9;
+    string guild_name = 10;
+}
+
+// 添加好友
+message AddFriendReq {
+    uint64 target_id = 1;
+    string message = 2;             // 验证消息
+}
+
+// 添加响应
+message AddFriendResp {
+    int32 code = 1;
+    string message = 2;
+}
+
+// 收到好友申请
+message FriendRequestNtf {
+    uint64 applicant_id = 1;
+    string applicant_name = 2;
+    uint32 applicant_level = 3;
+    string message = 4;
+    uint32 apply_time = 5;
+}
+
+// 接受好友
+message AcceptFriendReq {
+    uint64 applicant_id = 1;
+}
+
+// 拒绝好友
+message RejectFriendReq {
+    uint64 applicant_id = 1;
+}
+
+// 删除好友
+message DeleteFriendReq {
+    uint64 friend_id = 1;
+}
+
+// 好友列表通知
+message FriendListNtf {
+    repeated FriendInfo friends = 1;
+    repeated FriendRequestInfo requests = 2;   // 待处理申请
+    uint32 max_friends = 3;
+    uint32 friend_count = 4;
+}
+
+// 好友申请信息
+message FriendRequestInfo {
+    uint64 applicant_id = 1;
+    string applicant_name = 2;
+    uint32 applicant_level = 3;
+    string message = 4;
+    uint32 apply_time = 5;
+}
+
+// 好友上线通知
+message FriendOnlineNtf {
+    FriendInfo friend = 1;
+}
+
+// 好友下线通知
+message FriendOfflineNtf {
+    uint64 friend_id = 1;
+}
+
+// 加入黑名单
+message AddBlacklistReq {
+    uint64 target_id = 1;
+}
+
+// 移出黑名单
+message RemoveBlacklistReq {
+    uint64 target_id = 1;
+}
+
+// 队伍信息
+message TeamInfo {
+    uint64 team_id = 1;
+    uint64 leader_id = 2;
+    repeated TeamMemberInfo members = 3;
+    uint32 max_members = 4;
+    uint32 team_target = 5;         // 0=无目标, 1=副本, 2=任务
+}
+
+// 队伍成员信息
+message TeamMemberInfo {
+    uint64 player_id = 1;
+    string player_name = 2;
+    uint32 level = 3;
+    uint32 vocation = 4;
+    uint32 online_status = 5;
+    Position pos = 6;
+    uint32 hp_percent = 7;
+    bool is_ready = 8;
+}
+
+// 创建队伍
+message CreateTeamReq {
+    uint32 max_members = 2;
+}
+
+// 邀请入队
+message TeamInviteReq {
+    uint64 target_id = 1;
+}
+
+// 收到入队邀请
+message TeamInviteNtf {
+    uint64 inviter_id = 1;
+    string inviter_name = 2;
+    uint64 team_id = 3;
+    uint32 expire_time = 4;
+}
+
+// 接受入队
+message AcceptTeamReq {
+    uint64 inviter_id = 1;
+    uint64 team_id = 2;
+}
+
+// 离开队伍
+message LeaveTeamReq {
+    uint64 team_id = 1;
+}
+
+// 踢出队伍
+message KickTeamReq {
+    uint64 member_id = 1;
+}
+
+// 队伍信息通知
+message TeamInfoNtf {
+    TeamInfo team = 1;
+}
+
+// 队员加入
+message TeamMemberJoinNtf {
+    TeamMemberInfo member = 1;
+}
+
+// 队员离开
+message TeamMemberLeaveNtf {
+    uint64 member_id = 1;
+    string member_name = 2;
+    uint32 reason = 3;
+}
+
+// 转移队长
+message TransferLeaderReq {
+    uint64 new_leader_id = 1;
+}
+
+// ============================================================================
+// 13. 排行榜消息 (0x0Dxxxxxx)
+// ============================================================================
+
+// 获取排行榜
+message GetRankListReq {
+    uint32 rank_type = 1;           // 1=等级, 2=战力, 3=竞技场, 4=公会, 5=财富
+    uint32 page = 2;
+    uint32 page_size = 3;
+}
+
+// 排行榜响应
+message GetRankListResp {
+    int32 code = 1;
+    string message = 2;
+    uint32 rank_type = 3;
+    repeated RankItem items = 4;
+    uint32 update_time = 5;
+}
+
+// 排行项目
+message RankItem {
+    uint32 rank = 1;
+    uint64 player_id = 2;
+    string player_name = 3;
+    uint32 level = 4;
+    uint32 vocation = 5;
+    uint32 guild_id = 6;
+    string guild_name = 7;
+    int64 value = 8;                // 排行值
+    uint32 avatar_id = 9;
+}
+
+// 获取自己排名
+message GetSelfRankReq {
+    uint32 rank_type = 1;
+}
+
+// 自己排名响应
+message GetSelfRankResp {
+    int32 code = 1;
+    string message = 2;
+    uint32 rank = 3;
+    int64 value = 4;
+    RankItem ahead = 5;             // 前一名
+    RankItem behind = 6;            // 后一名
+}
+
+// 排名变化通知
+message RankUpdateNtf {
+    uint32 rank_type = 1;
+    uint32 old_rank = 2;
+    uint32 new_rank = 3;
+}
+
+// 排行榜奖励通知
+message RankRewardNtf {
+    uint32 rank_type = 1;
+    uint32 rank = 2;
+    repeated QuestReward rewards = 3;
+}
+
+// ============================================================================
+// 14. 交易/拍卖行消息 (0x0Exxxxxx)
+// ============================================================================
+
+// 搜索拍卖行
+message AuctionListReq {
+    uint32 item_type = 1;           // 物品类型(0=全部)
+    uint32 quality = 2;             // 品质(0=全部)
+    uint32 min_level = 3;
+    uint32 max_level = 4;
+    string keyword = 5;
+    uint32 sort_type = 6;           // 0=价格升序, 1=价格降序, 2=时间
+    uint32 page = 7;
+    uint32 page_size = 8;
+}
+
+// 搜索结果
+message AuctionListResp {
+    int32 code = 1;
+    string message = 2;
+    repeated AuctionItem items = 3;
+    uint32 total_count = 4;
+}
+
+// 拍卖物品
+message AuctionItem {
+    uint64 auction_id = 1;
+    uint64 seller_id = 2;
+    string seller_name = 3;
+    uint32 item_config_id = 4;
+    string item_name = 5;
+    uint32 quality = 6;
+    uint32 count = 7;
+    int64 current_bid = 8;          // 当前竞价
+    int64 buy_now_price = 9;        // 一口价
+    uint32 expire_time = 10;
+    uint32 enhance_level = 11;
+}
+
+// 上架物品
+message AuctionItemReq {
+    uint64 item_uid = 1;
+    uint32 count = 2;
+    int64 start_price = 3;
+    int64 buy_now_price = 4;
+    uint32 duration_hours = 5;      // 上架时长(小时)
+}
+
+// 一口价购买
+message BuyNowReq {
+    uint64 auction_id = 1;
+}
+
+// 竞价
+message BidReq {
+    uint64 auction_id = 1;
+    int64 bid_price = 2;
+}
+
+// 取消上架
+message CancelAuctionReq {
+    uint64 auction_id = 1;
+}
+
+// 拍卖结果通知
+message AuctionResultNtf {
+    uint64 auction_id = 1;
+    uint32 result_type = 2;         // 1=卖出, 2=流拍, 3=竞价成功
+    int64 income = 3;               // 收入(扣税后)
+    uint64 item_uid = 4;            // 流拍返回的物品
+    uint64 buyer_id = 5;
+    string buyer_name = 6;
+}
+
+// 发起交易
+message InitiateTradeReq {
+    uint64 target_id = 1;
+}
+
+// 收到交易邀请
+message TradeInviteNtf {
+    uint64 inviter_id = 1;
+    string inviter_name = 2;
+}
+
+// 接受交易
+message AcceptTradeReq {
+    uint64 inviter_id = 1;
+}
+
+// 添加交易物品
+message AddTradeItemReq {
+    uint64 trade_id = 1;
+    uint64 item_uid = 2;
+    uint32 count = 3;
+}
+
+// 锁定交易
+message LockTradeReq {
+    uint64 trade_id = 1;
+}
+
+// 确认交易
+message ConfirmTradeReq {
+    uint64 trade_id = 1;
+}
+
+// 取消交易
+message CancelTradeReq {
+    uint64 trade_id = 1;
+    uint32 reason = 2;
+}
+
+// 交易完成通知
+message TradeCompleteNtf {
+    uint64 trade_id = 1;
+    repeated uint64 received_items = 2;
+    int64 received_gold = 3;
+}
+
+// ============================================================================
+// 15. 活动服消息 (0x10xxxxxx)
+// ============================================================================
+
+// 获取活动列表
+message GetActivityListReq {
+    uint32 activity_type = 1;       // 0=全部
+}
+
+// 活动列表响应
+message GetActivityListResp {
+    int32 code = 1;
+    string message = 2;
+    repeated ActivityInfo activities = 3;
+}
+
+// 活动信息
+message ActivityInfo {
+    uint32 activity_id = 1;
+    string activity_name = 2;
+    string activity_desc = 3;
+    uint32 activity_type = 4;
+    uint32 status = 5;              // 0=未开始, 1=进行中, 2=已结算, 3=已结束
+    uint32 start_time = 6;
+    uint32 end_time = 7;
+    repeated ActivityProgress progresses = 8;
+    repeated ActivityRewardTier reward_tiers = 9;
+    bool is_claimed = 10;
+}
+
+// 活动进度
+message ActivityProgress {
+    uint32 target_id = 1;
+    string desc = 2;
+    uint32 current = 3;
+    uint32 target = 4;
+    bool is_completed = 5;
+}
+
+// 活动奖励档位
+message ActivityRewardTier {
+    uint32 tier_id = 1;
+    repeated QuestReward rewards = 2;
+    uint32 requirement = 3;
+    bool is_claimed = 4;
+}
+
+// 获取活动详情
+message GetActivityDetailReq {
+    uint32 activity_id = 1;
+}
+
+// 活动详情响应
+message GetActivityDetailResp {
+    int32 code = 1;
+    string message = 2;
+    ActivityInfo activity = 3;
+}
+
+// 领取活动奖励
+message ClaimActivityRewardReq {
+    uint32 activity_id = 1;
+    uint32 tier_id = 2;
+}
+
+// 领取响应
+message ClaimActivityRewardResp {
+    int32 code = 1;
+    string message = 2;
+    repeated ItemChangeResult items = 3;
+}
+
+// 活动开启通知
+message ActivityStartNtf {
+    ActivityInfo activity = 1;
+}
+
+// 活动结束通知
+message ActivityEndNtf {
+    uint32 activity_id = 1;
+    string activity_name = 2;
+}
+
+// 活动数据更新
+message ActivityDataUpdateNtf {
+    uint32 activity_id = 1;
+    repeated ActivityProgress progresses = 2;
+}
+
+// 签到
+message SignInReq {
+    uint32 day = 1;                 // 签到第几天(0=今日)
+}
+
+// 签到奖励通知
+message SignInRewardNtf {
+    uint32 day = 1;
+    repeated QuestReward rewards = 2;
+    uint32 continuous_days = 3;
+    repeated QuestReward continuous_rewards = 4;
+}
+
+// ============================================================================
+// 16. 支付服消息 (0x11xxxxxx)
+// ============================================================================
+
+// 创建充值订单
+message CreateOrderReq {
+    string product_id = 1;          // 商品ID
+    uint32 pay_channel = 2;         // 1=微信, 2=支付宝, 3=Apple, 4=Google
+    string order_from = 3;          // 订单来源
+    string extra = 4;               // 扩展数据(透传)
+    string receipt = 5;             // 客户端支付凭证(用于验证)
+}
+
+// 创建订单响应
+message CreateOrderResp {
+    int32 code = 1;
+    string message = 2;
+    string order_id = 3;            // 平台订单ID
+    string pay_info = 4;            // 支付信息(SDK需要的数据)
+    uint32 expire_time = 5;
+}
+
+// 支付结果通知
+message OrderResultNtf {
+    string order_id = 1;
+    uint32 result = 2;              // 0=成功, 1=失败, 2=取消
+    int64 amount = 3;               // 支付金额(分)
+    int64 diamond = 4;              // 获得钻石
+    int64 bind_diamond = 5;         // 赠送绑钻
+    repeated ItemChangeResult gifts = 6;  // 额外赠送物品
+    uint32 first_charge = 7;        // 是否首充
+}
+
+// 获取订单记录
+message GetOrderListReq {
+    uint32 page = 1;
+    uint32 page_size = 2;
+}
+
+// 订单列表响应
+message GetOrderListResp {
+    int32 code = 1;
+    string message = 2;
+    repeated OrderInfo orders = 3;
+}
+
+// 订单信息
+message OrderInfo {
+    string order_id = 1;
+    string product_name = 2;
+    int64 amount = 3;
+    int64 diamond = 4;
+    uint32 status = 5;              // 0=待支付, 1=已支付, 2=已取消, 3=已退款
+    uint32 create_time = 6;
+    uint32 pay_time = 7;
+}
+
+// VIP信息请求
+message VipInfoReq {
+}
+
+// VIP信息响应
+message VipInfoResp {
+    int32 code = 1;
+    string message = 2;
+    uint32 vip_level = 3;
+    int64 vip_exp = 4;
+    int64 next_level_exp = 5;
+    repeated uint32 claimed_vip_gifts = 6;
+}
+
+// VIP升级通知
+message VipLevelUpNtf {
+    uint32 old_level = 1;
+    uint32 new_level = 2;
+    repeated QuestReward rewards = 3;
+}
+
+// 首充奖励通知
+message FirstChargeRewardNtf {
+    repeated QuestReward rewards = 1;
+}
+
+// ============================================================================
+// 17. DBProxy 服务间消息 (0x20xxxxxx)
+// ============================================================================
+
+// 加载玩家数据
+message LoadPlayerDataReq {
+    uint64 player_id = 1;
+}
+
+// 玩家数据响应
+message LoadPlayerDataResp {
+    int32 code = 1;
+    string message = 2;
+    gamedata.PlayerData player = 3;
+    gamedata.BagData bag = 4;
+    gamedata.EquipData equip = 5;
+    gamedata.PlayerQuestData quests = 6;
+    gamedata.FriendListData friends = 7;
+    // 其他玩家相关数据
+    bytes extra_data = 20;
+}
+
+// 保存玩家数据
+message SavePlayerDataReq {
+    uint64 player_id = 1;
+    gamedata.PlayerData player = 2;
+    gamedata.BagData bag = 3;
+    gamedata.EquipData equip = 4;
+    gamedata.PlayerQuestData quests = 5;
+    uint32 save_type = 6;           // 0=定时, 1=紧急, 2=增量
+    bytes dirty_fields = 7;         // 脏字段标记(增量保存)
+}
+
+// 加载账号
+message LoadAccountReq {
+    uint64 account_id = 1;
+    string account_name = 2;
+}
+
+// 账号响应
+message LoadAccountResp {
+    int32 code = 1;
+    string message = 2;
+    gamedata.AccountData account = 3;
+}
+
+// 保存账号
+message SaveAccountReq {
+    gamedata.AccountData account = 1;
+}
+
+// 加载公会
+message LoadGuildReq {
+    uint64 guild_id = 1;
+}
+
+// 公会响应
+message LoadGuildResp {
+    int32 code = 1;
+    string message = 2;
+    gamedata.GuildData guild = 1;
+    map<uint64, gamedata.GuildMemberData> members = 2;
+}
+
+// 保存公会
+message SaveGuildReq {
+    uint64 guild_id = 1;
+    gamedata.GuildData guild = 2;
+    map<uint64, gamedata.GuildMemberData> members = 3;
+}
+
+// 加载邮箱
+message LoadMailBoxReq {
+    uint64 player_id = 1;
+}
+
+// 加载邮箱响应
+message LoadMailBoxResp {
+    int32 code = 1;
+    string message = 2;
+    repeated MailInfo mails = 3;
+}
+
+// 保存邮件
+message SaveMailReq {
+    MailInfo mail = 1;
+}
+
+// 执行SQL(GM)
+message ExecuteSqlReq {
+    string sql = 1;
+    uint32 db_type = 2;             // 0=MySQL, 1=Redis
+}
+
+// SQL执行响应
+message ExecuteSqlResp {
+    int32 code = 1;
+    string message = 2;
+    repeated string columns = 3;
+    repeated SqlRow rows = 4;
+    uint32 affected_rows = 5;
+}
+
+// SQL行数据
+message SqlRow {
+    repeated string values = 1;
+}
+
+// ============================================================================
+// 18. CenterServer 服务间消息 (0x21xxxxxx)
+// ============================================================================
+
+// 服务注册
+message RegisterServiceReq {
+    string service_name = 1;
+    string instance_id = 2;
+    string host = 3;
+    uint32 port = 4;
+    uint32 weight = 5;
+    map<string, string> metadata = 6;
+}
+
+// 注册响应
+message RegisterServiceResp {
+    int32 code = 1;
+    string message = 2;
+    int64 lease_id = 3;
+}
+
+// 服务心跳
+message HeartbeatServiceReq {
+    string instance_id = 1;
+    int64 lease_id = 2;
+    uint32 load = 3;                // 当前负载
+}
+
+// 服务发现
+message DiscoverServiceReq {
+    string service_name = 1;
+}
+
+// 服务发现响应
+message DiscoverServiceResp {
+    int32 code = 1;
+    string message = 2;
+    repeated ServiceInstanceInfo instances = 3;
+}
+
+// 服务实例信息
+message ServiceInstanceInfo {
+    string instance_id = 1;
+    string service_name = 2;
+    string host = 3;
+    uint32 port = 4;
+    uint32 weight = 5;
+    uint32 load = 6;
+    bool healthy = 7;
+}
+
+// 跨服路由请求
+message CrossServerRouteReq {
+    string target_server = 1;       // 目标服务器
+    uint32 msg_id = 2;
+    bytes message_body = 3;
+    uint64 player_id = 4;
+}
+
+// 跨服消息转发
+message CrossServerMsgNtf {
+    string from_server = 1;
+    uint64 from_player = 2;
+    uint32 msg_id = 3;
+    bytes message_body = 4;
+}
+
+// 申请全局ID
+message GenIdReq {
+    uint32 id_type = 1;             // ID类型(1=玩家, 2=公会, 3=物品, 4=邮件)
+    uint32 count = 2;               // 申请数量
+}
+
+// 返回ID
+message GenIdResp {
+    int32 code = 1;
+    string message = 2;
+    repeated uint64 ids = 3;
+}
+
+// 跨服匹配请求
+message CrossMatchReq {
+    uint32 match_type = 1;
+    repeated uint64 player_ids = 2;
+    uint32 source_server = 3;
+}
+
+// 跨服匹配响应
+message CrossMatchResp {
+    int32 code = 1;
+    string message = 2;
+    string battle_ip = 3;
+    uint32 battle_port = 4;
+    uint64 battle_token = 5;
+}
+
+// ============================================================================
+// 19. GM管理服消息 (0x22xxxxxx)
+// ============================================================================
+
+// GM登录
+message GmLoginReq {
+    string gm_name = 1;
+    string password = 2;
+}
+
+// GM登录响应
+message GmLoginResp {
+    int32 code = 1;
+    string message = 2;
+    uint64 gm_id = 3;
+    string token = 4;
+    uint32 permission_level = 5;
+}
+
+// GM指令
+message GmCommandReq {
+    string command = 1;
+    repeated string args = 2;
+}
+
+// 指令执行结果
+message GmCommandResp {
+    int32 code = 1;
+    string message = 2;
+    string result = 3;              // 执行结果文本
+}
+
+// 查询玩家
+message QueryPlayerReq {
+    oneof query_by {
+        uint64 player_id = 1;
+        string player_name = 2;
+        string account_name = 3;
+    }
+}
+
+// 玩家查询结果
+message QueryPlayerResp {
+    int32 code = 1;
+    string message = 2;
+    gamedata.PlayerData player = 3;
+    uint32 online_status = 4;
+    string login_ip = 5;
+    uint32 last_login_time = 6;
+    uint32 total_online_time = 7;
+    int64 total_recharge = 8;
+}
+
+// 踢人
+message KickPlayerReq {
+    uint64 player_id = 1;
+    string reason = 2;
+}
+
+// 封号
+message BanPlayerReq {
+    uint64 player_id = 1;
+    uint32 duration_hours = 2;      // 封号时长(0=永久)
+    string reason = 3;
+}
+
+// 禁言
+message MutePlayerReq {
+    uint64 player_id = 1;
+    uint32 duration_hours = 2;
+    string reason = 3;
+}
+
+// 发放物品
+message GrantItemReq {
+    uint64 target_id = 1;
+    uint32 item_config_id = 2;
+    uint32 count = 3;
+    string reason = 4;
+}
+
+// 发放货币
+message GrantCurrencyReq {
+    uint64 target_id = 1;
+    uint32 currency_type = 2;       // 1=金币, 2=钻石, 3=绑钻
+    int64 amount = 3;
+    string reason = 4;
+}
+
+// 全服公告
+message ServerAnnounceReq {
+    string content = 1;
+    uint32 announce_type = 2;       // 1=滚动, 2=弹窗, 3=聊天
+    uint32 duration = 3;            // 持续时间(秒)
+    uint32 interval = 4;            // 间隔(滚动时)
+}
+
+// 公告通知
+message ServerAnnounceNtf {
+    string content = 1;
+    uint32 announce_type = 2;
+    uint32 announce_id = 3;
+}
+
+// 服务器状态
+message ServerStatusReq {
+    string service_name = 1;
+}
+
+// 状态响应
+message ServerStatusResp {
+    int32 code = 1;
+    string message = 2;
+    uint32 total_online = 3;
+    uint32 scene_count = 4;
+    uint32 battle_count = 5;
+    repeated ServiceInstanceInfo services = 6;
+    float cpu_usage = 7;
+    float mem_usage = 8;
+}
+
+// ============================================================================
+// 错误码定义
+// ============================================================================
+
+enum ErrorCode {
+    ERR_OK = 0;
+    ERR_UNKNOWN = 1;                // 未知错误
+    ERR_INTERNAL = 2;               // 服务器内部错误
+    ERR_DB_ERROR = 3;               // 数据库错误
+    ERR_NETWORK = 4;                // 网络错误
+    ERR_TIMEOUT = 5;                // 超时
+
+    // 登录相关 100-199
+    ERR_ACCOUNT_NOT_EXIST = 100;
+    ERR_PASSWORD_WRONG = 101;
+    ERR_ACCOUNT_BANNED = 102;
+    ERR_ACCOUNT_LOGINED = 103;      // 已在其他地方登录
+    ERR_SERVER_FULL = 104;          // 服务器满员
+    ERR_VERSION_MISMATCH = 105;     // 版本不匹配
+    ERR_TOKEN_INVALID = 106;
+    ERR_ANTI_ADDICTION = 107;       // 防沉迷限制
+
+    // 角色相关 200-299
+    ERR_PLAYER_NOT_EXIST = 200;
+    ERR_PLAYER_NAME_EXIST = 201;
+    ERR_PLAYER_NAME_INVALID = 202;
+    ERR_CREATE_PLAYER_LIMIT = 203;
+    ERR_PLAYER_OFFLINE = 204;
+    ERR_DELETE_PLAYER_CD = 205;     // 删除角色冷却
+
+    // 场景相关 300-399
+    ERR_SCENE_NOT_EXIST = 300;
+    ERR_SCENE_FULL = 301;
+    ERR_SCENE_TRANSFER = 302;       // 正在传送中
+    ERR_POSITION_INVALID = 303;
+
+    // 战斗相关 400-499
+    ERR_BATTLE_NOT_FOUND = 400;
+    ERR_BATTLE_FULL = 401;
+    ERR_BATTLE_STARTED = 402;
+    ERR_BATTLE_DEAD = 403;
+    ERR_SKILL_CD = 404;             // 技能冷却
+    ERR_SKILL_NO_MP = 405;
+    ERR_SKILL_TARGET_INVALID = 406;
+    ERR_SKILL_CASTING = 407;
+
+    // 背包/物品 500-599
+    ERR_BAG_FULL = 500;
+    ERR_ITEM_NOT_EXIST = 501;
+    ERR_ITEM_NOT_ENOUGH = 502;
+    ERR_ITEM_BIND = 503;            // 绑定物品不能交易
+    ERR_ITEM_LOCKED = 504;
+    ERR_ITEM_USE_LEVEL = 505;
+    ERR_ITEM_USE_VOCATION = 506;
+    ERR_GOLD_NOT_ENOUGH = 507;
+    ERR_DIAMOND_NOT_ENOUGH = 508;
+    ERR_ENHANCE_FAILED = 509;
+
+    // 任务 600-699
+    ERR_QUEST_NOT_ACCEPTED = 600;
+    ERR_QUEST_ALREADY_DONE = 601;
+    ERR_QUEST_PRE_NOT_DONE = 602;
+    ERR_QUEST_NOT_COMPLETED = 603;
+    ERR_QUEST_LEVEL_LIMIT = 604;
+    ERR_QUEST_ALREADY_ACCEPTED = 605;
+
+    // 公会 700-799
+    ERR_GUILD_NOT_EXIST = 700;
+    ERR_GUILD_FULL = 701;
+    ERR_GUILD_NAME_EXIST = 702;
+    ERR_GUILD_ALREADY_IN = 703;
+    ERR_GUILD_NOT_IN = 704;
+    ERR_GUILD_NO_PERMISSION = 705;
+    ERR_GUILD_LEADER_CANNOT_LEAVE = 706;
+    ERR_GUILD_CD_TIME = 707;        // 退会后24小时不能加入
+
+    // 邮件 800-899
+    ERR_MAIL_NOT_EXIST = 800;
+    ERR_MAIL_EXPIRED = 801;
+    ERR_MAIL_ATTACHMENT_CLAIMED = 802;
+    ERR_MAIL_NO_ATTACHMENT = 803;
+
+    // 社交 900-999
+    ERR_FRIEND_LIST_FULL = 900;
+    ERR_FRIEND_ALREADY_ADDED = 901;
+    ERR_FRIEND_TARGET_MAX = 902;
+    ERR_FRIEND_NOT_EXIST = 903;
+    ERR_BLACKLIST_EXIST = 904;
+    ERR_TEAM_FULL = 905;
+    ERR_TEAM_NOT_IN = 906;
+    ERR_TEAM_NOT_LEADER = 907;
+    ERR_TEAM_INVITE_EXPIRED = 908;
+
+    // 交易/拍卖 1000-1099
+    ERR_TRADE_BUSY = 1000;
+    ERR_TRADE_INVALID_STATE = 1001;
+    ERR_AUCTION_NOT_EXIST = 1002;
+    ERR_AUCTION_EXPIRED = 1003;
+    ERR_AUCTION_PRICE_TOO_LOW = 1004;
+    ERR_AUCTION_BID_HIGHER = 1005;
+    ERR_AUCTION_OWNER = 1006;
+
+    // 匹配 1100-1199
+    ERR_MATCH_ALREADY_IN = 1100;
+    ERR_MATCH_NOT_IN = 1101;
+    ERR_MATCH_CONFIRM_TIMEOUT = 1102;
+    ERR_MATCH_CANCELLED = 1103;
+}

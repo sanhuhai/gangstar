@@ -1,0 +1,533 @@
+// ============================================================================
+// services.proto
+// 服务协议定义
+// 定义各服务间的RPC接口，使用message.proto中的消息作为请求和响应参数
+// ============================================================================
+
+syntax = "proto3";
+
+package gangstar.services;
+
+option cc_generic_services = true;
+option cc_enable_arenas = true;
+
+// 引入消息定义
+import "message.proto";
+import "GameData.proto";
+
+// ============================================================================
+// 1. 网关服务 (GatewayService)
+// 客户端接入网关，处理连接、消息路由、心跳
+// ============================================================================
+
+service GatewayService {
+    // 握手(版本校验)
+    rpc Handshake(gangstar.message.GatewayHandshakeReq) returns (gangstar.message.GatewayHandshakeResp);
+    // 心跳
+    rpc Heartbeat(gangstar.message.HeartbeatReq) returns (gangstar.message.HeartbeatResp);
+    // 踢下线(服务间调用)
+    rpc KickPlayer(gangstar.message.KickPlayerReq) returns (gangstar.message.CommonResp);
+    // 转发消息到场景服(服务间)
+    rpc RouteToScene(gangstar.message.CrossServerRouteReq) returns (gangstar.message.CommonResp);
+    // 广播消息(服务间)
+    rpc BroadcastMessage(gangstar.message.ChatNtf) returns (gangstar.message.CommonResp);
+}
+
+// ============================================================================
+// 2. 登录/账号服务 (LoginService)
+// 处理账号登录、创建角色、选角、实名认证
+// ============================================================================
+
+service LoginService {
+    // 账号登录
+    rpc Login(gangstar.message.LoginReq) returns (gangstar.message.LoginResp);
+    // 创建角色
+    rpc CreatePlayer(gangstar.message.CreatePlayerReq) returns (gangstar.message.CreatePlayerResp);
+    // 删除角色
+    rpc DeletePlayer(gangstar.message.DeletePlayerReq) returns (gangstar.message.DeletePlayerResp);
+    // 选择角色进入游戏
+    rpc SelectPlayer(gangstar.message.SelectPlayerReq) returns (gangstar.message.SelectPlayerResp);
+    // 断线重连
+    rpc Reconnect(gangstar.message.ReconnectReq) returns (gangstar.message.ReconnectResp);
+    // 登出
+    rpc Logout(gangstar.message.LogoutReq) returns (gangstar.message.CommonResp);
+    // 实名认证
+    rpc VerifyRealName(gangstar.message.VerifyRealNameReq) returns (gangstar.message.VerifyRealNameResp);
+    // 获取服务器列表
+    rpc GetServerList(gangstar.message.CommonResp) returns (gangstar.message.ServerListNtf);
+}
+
+// ============================================================================
+// 3. 大厅服务 (LobbyService)
+// 玩家进入游戏后的集散地，主城场景
+// ============================================================================
+
+service LobbyService {
+    // 进入大厅
+    rpc EnterLobby(gangstar.message.EnterLobbyReq) returns (gangstar.message.EnterLobbyResp);
+    // 切换服务器
+    rpc ChangeServer(gangstar.message.ChangeServerReq) returns (gangstar.message.ChangeServerResp);
+    // 进入场景
+    rpc EnterScene(gangstar.message.EnterSceneReq) returns (gangstar.message.EnterSceneResp);
+}
+
+// ============================================================================
+// 4. 场景服务 (SceneService)
+// 处理场景内玩家移动、AOI视野、NPC交互、场景内事件
+// ============================================================================
+
+service SceneService {
+    // 进入场景
+    rpc EnterScene(gangstar.message.EnterSceneReq2) returns (gangstar.message.EnterSceneResp2);
+    // 离开场景
+    rpc LeaveScene(gangstar.message.LeaveSceneReq) returns (gangstar.message.CommonResp);
+    // 玩家移动
+    rpc Move(gangstar.message.MoveReq) returns (gangstar.message.CommonResp);
+    // 跳跃
+    rpc Jump(gangstar.message.JumpReq) returns (gangstar.message.CommonResp);
+    // 传送
+    rpc Teleport(gangstar.message.TeleportReq) returns (gangstar.message.TeleportResp);
+    // 交互(NPC/物体)
+    rpc Interact(gangstar.message.InteractReq) returns (gangstar.message.InteractResp);
+    // NPC对话
+    rpc NpcDialog(gangstar.message.NpcDialogReq) returns (gangstar.message.NpcDialogResp);
+    // 拾取物品
+    rpc PickupItem(gangstar.message.ItemDropNtf) returns (gangstar.message.CommonResp);
+
+    // ===== 服务间调用 =====
+    // 广播移动
+    rpc BroadcastMove(gangstar.message.MoveNtf) returns (gangstar.message.CommonResp);
+    // 广播实体出现
+    rpc BroadcastEntityAppear(gangstar.message.EntityAppearNtf) returns (gangstar.message.CommonResp);
+    // 广播实体消失
+    rpc BroadcastEntityDisappear(gangstar.message.EntityDisappearNtf) returns (gangstar.message.CommonResp);
+    // 广播属性变化
+    rpc BroadcastAttrChange(gangstar.message.AttributeChangeNtf) returns (gangstar.message.CommonResp);
+    // 跨区预进入(服务间)
+    rpc PreEnterScene(gangstar.message.ScenePreEnterReq) returns (gangstar.message.ScenePreEnterAck);
+    // 跨区迁移完成
+    rpc TransferPlayer(gangstar.message.SceneTransferNtf) returns (gangstar.message.CommonResp);
+    // 通知玩家进入场景(AOI)
+    rpc PlayerEnterScene(gangstar.message.PlayerEnterSceneNtf) returns (gangstar.message.CommonResp);
+}
+
+// ============================================================================
+// 5. 战斗服务 (BattleService)
+// 处理战斗副本/竞技场的战斗逻辑、帧同步、技能、伤害计算
+// ============================================================================
+
+service BattleService {
+    // 进入战斗
+    rpc EnterBattle(gangstar.message.BattleEnterReq) returns (gangstar.message.BattleEnterResp);
+    // 离开战斗
+    rpc LeaveBattle(gangstar.message.BattleLeaveReq) returns (gangstar.message.CommonResp);
+    // 帧输入(操作指令)
+    rpc FrameInput(gangstar.message.BattleFrameInputReq) returns (gangstar.message.CommonResp);
+    // 释放技能
+    rpc CastSkill(gangstar.message.CastSkillReq) returns (gangstar.message.CommonResp);
+
+    // ===== 战斗内广播 =====
+    // 广播战斗开始
+    rpc BroadcastBattleStart(gangstar.message.BattleStartNtf) returns (gangstar.message.CommonResp);
+    // 广播战斗结束
+    rpc BroadcastBattleEnd(gangstar.message.BattleEndNtf) returns (gangstar.message.CommonResp);
+    // 广播帧数据
+    rpc BroadcastFrameData(gangstar.message.BattleFrameDataNtf) returns (gangstar.message.CommonResp);
+    // 广播技能释放
+    rpc BroadcastCastSkill(gangstar.message.CastSkillNtf) returns (gangstar.message.CommonResp);
+    // 广播技能命中
+    rpc BroadcastSkillHit(gangstar.message.SkillHitNtf) returns (gangstar.message.CommonResp);
+    // 广播Buff添加
+    rpc BroadcastBuffAdd(gangstar.message.BuffAddNtf) returns (gangstar.message.CommonResp);
+    // 广播Buff移除
+    rpc BroadcastBuffRemove(gangstar.message.BuffRemoveNtf) returns (gangstar.message.CommonResp);
+    // 广播伤害
+    rpc BroadcastDamage(gangstar.message.DamageNtf) returns (gangstar.message.CommonResp);
+    // 广播治疗
+    rpc BroadcastHeal(gangstar.message.HealNtf) returns (gangstar.message.CommonResp);
+    // 广播死亡
+    rpc BroadcastDeath(gangstar.message.DeathNtf) returns (gangstar.message.CommonResp);
+    // 广播复活
+    rpc BroadcastRevive(gangstar.message.ReviveNtf) returns (gangstar.message.CommonResp);
+}
+
+// ============================================================================
+// 6. 匹配服务 (MatchService)
+// 处理PVP/PVE匹配、组队匹配、跨服匹配协调
+// ============================================================================
+
+service MatchService {
+    // 开始匹配
+    rpc StartMatch(gangstar.message.MatchReq) returns (gangstar.message.CommonResp);
+    // 取消匹配
+    rpc CancelMatch(gangstar.message.MatchCancelReq) returns (gangstar.message.CommonResp);
+    // 确认进入(匹配成功后)
+    rpc ConfirmMatch(gangstar.message.MatchConfirmReq) returns (gangstar.message.CommonResp);
+    // 准备就绪
+    rpc MatchReady(gangstar.message.MatchReadyReq) returns (gangstar.message.CommonResp);
+    // 组队匹配邀请
+    rpc TeamMatchInvite(gangstar.message.TeamMatchInviteReq) returns (gangstar.message.TeamMatchInviteResp);
+}
+
+// ============================================================================
+// 7. 聊天服务 (ChatService)
+// 处理各频道聊天、私聊、敏感词过滤、历史消息
+// ============================================================================
+
+service ChatService {
+    // 发送聊天
+    rpc SendChat(gangstar.message.ChatReq) returns (gangstar.message.CommonResp);
+    // 发送私聊
+    rpc SendWhisper(gangstar.message.WhisperReq) returns (gangstar.message.CommonResp);
+    // 加入频道
+    rpc JoinChannel(gangstar.message.JoinChannelReq) returns (gangstar.message.CommonResp);
+    // 离开频道
+    rpc LeaveChannel(gangstar.message.LeaveChannelReq) returns (gangstar.message.CommonResp);
+    // 获取历史消息
+    rpc GetHistory(gangstar.message.ChatChannel) returns (gangstar.message.ChatHistoryNtf);
+    // 广播聊天(服务间)
+    rpc BroadcastChat(gangstar.message.ChatNtf) returns (gangstar.message.CommonResp);
+    // 发送系统消息
+    rpc SendSystemMessage(gangstar.message.SystemMessageNtf) returns (gangstar.message.CommonResp);
+    // 发送喇叭
+    rpc SendHorn(gangstar.message.HornNtf) returns (gangstar.message.CommonResp);
+}
+
+// ============================================================================
+// 8. 逻辑/物品服务 (LogicService / ItemService)
+// 处理背包、装备、物品使用、强化、经济、升级等核心逻辑
+// ============================================================================
+
+service LogicService {
+    // 使用物品
+    rpc UseItem(gangstar.message.UseItemReq) returns (gangstar.message.UseItemResp);
+    // 移动物品(背包/仓库)
+    rpc MoveItem(gangstar.message.MoveItemReq) returns (gangstar.message.MoveItemResp);
+    // 装备物品
+    rpc EquipItem(gangstar.message.EquipItemReq) returns (gangstar.message.EquipItemResp);
+    // 卸下装备
+    rpc UnequipItem(gangstar.message.UnequipItemReq) returns (gangstar.message.UnequipItemResp);
+    // 强化装备
+    rpc EnhanceEquip(gangstar.message.EnhanceEquipReq) returns (gangstar.message.EnhanceEquipResp);
+    // 通知背包更新(服务间)
+    rpc NotifyBagUpdate(gangstar.message.BagUpdateNtf) returns (gangstar.message.CommonResp);
+    // 通知升级
+    rpc NotifyLevelUp(gangstar.message.LevelUpNtf) returns (gangstar.message.CommonResp);
+    // 通知货币变化
+    rpc NotifyCurrencyChange(gangstar.message.CurrencyChangeNtf) returns (gangstar.message.CommonResp);
+}
+
+// ============================================================================
+// 9. 公会服务 (GuildService)
+// 处理公会创建/解散、成员管理、公会科技、公会仓库、公会活动
+// ============================================================================
+
+service GuildService {
+    // 创建公会
+    rpc CreateGuild(gangstar.message.CreateGuildReq) returns (gangstar.message.CreateGuildResp);
+    // 解散公会
+    rpc DisbandGuild(gangstar.message.DisbandGuildReq) returns (gangstar.message.CommonResp);
+    // 申请加入公会
+    rpc JoinGuild(gangstar.message.JoinGuildReq) returns (gangstar.message.CommonResp);
+    // 同意入会申请
+    rpc AcceptJoin(gangstar.message.AcceptJoinReq) returns (gangstar.message.CommonResp);
+    // 拒绝入会申请
+    rpc RejectJoin(gangstar.message.RejectJoinReq) returns (gangstar.message.CommonResp);
+    // 退出公会
+    rpc LeaveGuild(gangstar.message.LeaveGuildReq) returns (gangstar.message.CommonResp);
+    // 踢出成员
+    rpc KickMember(gangstar.message.KickMemberReq) returns (gangstar.message.CommonResp);
+    // 任命职位
+    rpc AppointPosition(gangstar.message.AppointPositionReq) returns (gangstar.message.CommonResp);
+    // 获取公会信息
+    rpc GetGuildInfo(gangstar.message.GuildInfoNtf) returns (gangstar.message.GuildInfoNtf);
+    // 获取成员列表
+    rpc GetMemberList(gangstar.message.CommonResp) returns (gangstar.message.GuildMemberListNtf);
+    // 捐献贡献
+    rpc Contribute(gangstar.message.ContributeReq) returns (gangstar.message.CommonResp);
+    // 公会升级
+    rpc GuildUpgrade(gangstar.message.GuildUpgradeReq) returns (gangstar.message.CommonResp);
+    // 存入公会仓库
+    rpc DepositWarehouse(gangstar.message.GuildWarehouseDepositReq) returns (gangstar.message.CommonResp);
+    // 取出公会仓库
+    rpc WithdrawWarehouse(gangstar.message.GuildWarehouseWithdrawReq) returns (gangstar.message.CommonResp);
+    // 修改公告
+    rpc ModifyNotice(gangstar.message.ModifyNoticeReq) returns (gangstar.message.CommonResp);
+    // 公会聊天
+    rpc GuildChat(gangstar.message.GuildChatReq) returns (gangstar.message.CommonResp);
+}
+
+// ============================================================================
+// 10. 邮件服务 (MailService)
+// 处理玩家邮件、系统邮件、附件领取、过期清理
+// ============================================================================
+
+service MailService {
+    // 发送邮件
+    rpc SendMail(gangstar.message.SendMailReq) returns (gangstar.message.SendMailResp);
+    // 批量发送(GM/系统)
+    rpc SendBatchMail(gangstar.message.SendBatchMailReq) returns (gangstar.message.SendMailResp);
+    // 获取邮件列表
+    rpc GetMailList(gangstar.message.GetMailListReq) returns (gangstar.message.GetMailListResp);
+    // 阅读邮件
+    rpc ReadMail(gangstar.message.ReadMailReq) returns (gangstar.message.CommonResp);
+    // 领取附件
+    rpc ClaimAttachment(gangstar.message.ClaimAttachmentReq) returns (gangstar.message.ClaimAttachmentNtf);
+    // 删除邮件
+    rpc DeleteMail(gangstar.message.DeleteMailReq) returns (gangstar.message.DeleteMailResp);
+    // 新邮件通知(服务间)
+    rpc NotifyNewMail(gangstar.message.NewMailNtf) returns (gangstar.message.CommonResp);
+}
+
+// ============================================================================
+// 11. 任务服务 (TaskService)
+// 处理任务接取、进度更新、提交、日常重置
+// ============================================================================
+
+service TaskService {
+    // 接取任务
+    rpc AcceptQuest(gangstar.message.AcceptQuestReq) returns (gangstar.message.AcceptQuestResp);
+    // 放弃任务
+    rpc AbandonQuest(gangstar.message.AbandonQuestReq) returns (gangstar.message.CommonResp);
+    // 提交任务
+    rpc CompleteQuest(gangstar.message.CompleteQuestReq) returns (gangstar.message.CompleteQuestResp);
+    // 获取任务列表
+    rpc GetQuestList(gangstar.message.GetQuestListReq) returns (gangstar.message.GetQuestListResp);
+    // 获取任务详情
+    rpc GetQuestDetail(gangstar.message.GetQuestDetailReq) returns (gangstar.message.GetQuestDetailResp);
+    // 获取日常任务
+    rpc GetDailyQuests(gangstar.message.GetDailyQuestsReq) returns (gangstar.message.GetQuestListResp);
+    // 更新任务进度(服务间事件)
+    rpc UpdateQuestProgress(gangstar.message.QuestProgressNtf) returns (gangstar.message.CommonResp);
+    // 日常重置通知(服务间)
+    rpc DailyReset(gangstar.message.DailyResetNtf) returns (gangstar.message.CommonResp);
+}
+
+// ============================================================================
+// 12. 社交/好友服务 (SocialService)
+// 处理好友、黑名单、组队、在线状态
+// ============================================================================
+
+service SocialService {
+    // 添加好友
+    rpc AddFriend(gangstar.message.AddFriendReq) returns (gangstar.message.AddFriendResp);
+    // 接受好友申请
+    rpc AcceptFriend(gangstar.message.AcceptFriendReq) returns (gangstar.message.CommonResp);
+    // 拒绝好友申请
+    rpc RejectFriend(gangstar.message.RejectFriendReq) returns (gangstar.message.CommonResp);
+    // 删除好友
+    rpc DeleteFriend(gangstar.message.DeleteFriendReq) returns (gangstar.message.CommonResp);
+    // 获取好友列表
+    rpc GetFriendList(gangstar.message.CommonResp) returns (gangstar.message.FriendListNtf);
+    // 加入黑名单
+    rpc AddBlacklist(gangstar.message.AddBlacklistReq) returns (gangstar.message.CommonResp);
+    // 移出黑名单
+    rpc RemoveBlacklist(gangstar.message.RemoveBlacklistReq) returns (gangstar.message.CommonResp);
+    // 创建队伍
+    rpc CreateTeam(gangstar.message.CreateTeamReq) returns (gangstar.message.TeamInfoNtf);
+    // 邀请入队
+    rpc TeamInvite(gangstar.message.TeamInviteReq) returns (gangstar.message.CommonResp);
+    // 接受入队
+    rpc AcceptTeam(gangstar.message.AcceptTeamReq) returns (gangstar.message.CommonResp);
+    // 离开队伍
+    rpc LeaveTeam(gangstar.message.LeaveTeamReq) returns (gangstar.message.CommonResp);
+    // 踢出队伍
+    rpc KickTeam(gangstar.message.KickTeamReq) returns (gangstar.message.CommonResp);
+    // 转移队长
+    rpc TransferLeader(gangstar.message.TransferLeaderReq) returns (gangstar.message.CommonResp);
+    // 获取队伍信息
+    rpc GetTeamInfo(gangstar.message.CommonResp) returns (gangstar.message.TeamInfoNtf);
+    // 好友上线通知(服务间)
+    rpc FriendOnline(gangstar.message.FriendOnlineNtf) returns (gangstar.message.CommonResp);
+    // 好友下线通知(服务间)
+    rpc FriendOffline(gangstar.message.FriendOfflineNtf) returns (gangstar.message.CommonResp);
+}
+
+// ============================================================================
+// 13. 排行榜服务 (RankService)
+// 处理各类排行榜数据更新、查询、结算发奖
+// ============================================================================
+
+service RankService {
+    // 获取排行榜
+    rpc GetRankList(gangstar.message.GetRankListReq) returns (gangstar.message.GetRankListResp);
+    // 获取自己排名
+    rpc GetSelfRank(gangstar.message.GetSelfRankReq) returns (gangstar.message.GetSelfRankResp);
+    // 更新排名数据(服务间事件)
+    rpc UpdateRank(gangstar.message.RankUpdateNtf) returns (gangstar.message.CommonResp);
+    // 排行榜发奖(定时任务)
+    rpc SettleRank(gangstar.message.RankRewardNtf) returns (gangstar.message.CommonResp);
+}
+
+// ============================================================================
+// 14. 交易/拍卖行服务 (TradeService)
+// 处理拍卖行搜索/上架/竞价/购买、玩家点对点交易
+// ============================================================================
+
+service TradeService {
+    // 搜索拍卖行
+    rpc AuctionList(gangstar.message.AuctionListReq) returns (gangstar.message.AuctionListResp);
+    // 上架物品
+    rpc AuctionItem(gangstar.message.AuctionItemReq) returns (gangstar.message.CommonResp);
+    // 一口价购买
+    rpc BuyNow(gangstar.message.BuyNowReq) returns (gangstar.message.CommonResp);
+    // 竞价
+    rpc Bid(gangstar.message.BidReq) returns (gangstar.message.CommonResp);
+    // 取消上架
+    rpc CancelAuction(gangstar.message.CancelAuctionReq) returns (gangstar.message.CommonResp);
+    // 发起交易
+    rpc InitiateTrade(gangstar.message.InitiateTradeReq) returns (gangstar.message.CommonResp);
+    // 接受交易
+    rpc AcceptTrade(gangstar.message.AcceptTradeReq) returns (gangstar.message.CommonResp);
+    // 添加交易物品
+    rpc AddTradeItem(gangstar.message.AddTradeItemReq) returns (gangstar.message.CommonResp);
+    // 锁定交易
+    rpc LockTrade(gangstar.message.LockTradeReq) returns (gangstar.message.CommonResp);
+    // 确认交易
+    rpc ConfirmTrade(gangstar.message.ConfirmTradeReq) returns (gangstar.message.CommonResp);
+    // 取消交易
+    rpc CancelTrade(gangstar.message.CancelTradeReq) returns (gangstar.message.CommonResp);
+    // 通知拍卖结果(服务间)
+    rpc NotifyAuctionResult(gangstar.message.AuctionResultNtf) returns (gangstar.message.CommonResp);
+}
+
+// ============================================================================
+// 15. 活动服务 (ActivityService)
+// 处理活动开启/结束、进度更新、奖励领取、签到
+// ============================================================================
+
+service ActivityService {
+    // 获取活动列表
+    rpc GetActivityList(gangstar.message.GetActivityListReq) returns (gangstar.message.GetActivityListResp);
+    // 获取活动详情
+    rpc GetActivityDetail(gangstar.message.GetActivityDetailReq) returns (gangstar.message.GetActivityDetailResp);
+    // 领取活动奖励
+    rpc ClaimActivityReward(gangstar.message.ClaimActivityRewardReq) returns (gangstar.message.ClaimActivityRewardResp);
+    // 签到
+    rpc SignIn(gangstar.message.SignInReq) returns (gangstar.message.CommonResp);
+    // 活动开启通知(服务间)
+    rpc ActivityStart(gangstar.message.ActivityStartNtf) returns (gangstar.message.CommonResp);
+    // 活动结束通知(服务间)
+    rpc ActivityEnd(gangstar.message.ActivityEndNtf) returns (gangstar.message.CommonResp);
+}
+
+// ============================================================================
+// 16. 支付服务 (PaymentService)
+// 处理充值订单创建、回调验证、到账发放、VIP
+// ============================================================================
+
+service PaymentService {
+    // 创建充值订单
+    rpc CreateOrder(gangstar.message.CreateOrderReq) returns (gangstar.message.CreateOrderResp);
+    // 获取订单列表
+    rpc GetOrderList(gangstar.message.GetOrderListReq) returns (gangstar.message.GetOrderListResp);
+    // 支付回调(平台回调→内部处理)
+    rpc PaymentCallback(gangstar.message.OrderResultNtf) returns (gangstar.message.CommonResp);
+    // 获取VIP信息
+    rpc GetVipInfo(gangstar.message.VipInfoReq) returns (gangstar.message.VipInfoResp);
+    // 支付到账通知(服务间)
+    rpc NotifyPaymentResult(gangstar.message.OrderResultNtf) returns (gangstar.message.CommonResp);
+}
+
+// ============================================================================
+// 17. 数据库代理服务 (DBProxyService)
+// 服务器内部服务，负责数据库读写，缓存管理，异步落库
+// ============================================================================
+
+service DBProxyService {
+    // 加载玩家数据
+    rpc LoadPlayerData(gangstar.message.LoadPlayerDataReq) returns (gangstar.message.LoadPlayerDataResp);
+    // 保存玩家数据
+    rpc SavePlayerData(gangstar.message.SavePlayerDataReq) returns (gangstar.message.CommonResp);
+    // 加载账号
+    rpc LoadAccount(gangstar.message.LoadAccountReq) returns (gangstar.message.LoadAccountResp);
+    // 保存账号
+    rpc SaveAccount(gangstar.message.SaveAccountReq) returns (gangstar.message.CommonResp);
+    // 加载公会
+    rpc LoadGuild(gangstar.message.LoadGuildReq) returns (gangstar.message.LoadGuildResp);
+    // 保存公会
+    rpc SaveGuild(gangstar.message.SaveGuildReq) returns (gangstar.message.CommonResp);
+    // 加载邮箱
+    rpc LoadMailBox(gangstar.message.LoadMailBoxReq) returns (gangstar.message.LoadMailBoxResp);
+    // 保存邮件
+    rpc SaveMail(gangstar.message.SaveMailReq) returns (gangstar.message.CommonResp);
+    // 执行SQL(GM)
+    rpc ExecuteSql(gangstar.message.ExecuteSqlReq) returns (gangstar.message.ExecuteSqlResp);
+}
+
+// ============================================================================
+// 18. 跨服中心服务 (CenterService)
+// 服务注册发现、全局ID生成、跨服消息路由、跨服匹配
+// ============================================================================
+
+service CenterService {
+    // 服务注册
+    rpc RegisterService(gangstar.message.RegisterServiceReq) returns (gangstar.message.RegisterServiceResp);
+    // 服务心跳
+    rpc Heartbeat(gangstar.message.HeartbeatServiceReq) returns (gangstar.message.CommonResp);
+    // 服务发现
+    rpc DiscoverService(gangstar.message.DiscoverServiceReq) returns (gangstar.message.DiscoverServiceResp);
+    // 跨服消息路由
+    rpc CrossServerRoute(gangstar.message.CrossServerRouteReq) returns (gangstar.message.CommonResp);
+    // 转发跨服消息
+    rpc ForwardCrossMsg(gangstar.message.CrossServerMsgNtf) returns (gangstar.message.CommonResp);
+    // 生成全局ID
+    rpc GenId(gangstar.message.GenIdReq) returns (gangstar.message.GenIdResp);
+    // 跨服匹配
+    rpc CrossMatch(gangstar.message.CrossMatchReq) returns (gangstar.message.CrossMatchResp);
+}
+
+// ============================================================================
+// 19. GM管理服务 (GMService)
+// GM指令、玩家查询、踢人封号、发物品、全服公告
+// ============================================================================
+
+service GMService {
+    // GM登录
+    rpc GmLogin(gangstar.message.GmLoginReq) returns (gangstar.message.GmLoginResp);
+    // 执行GM指令
+    rpc ExecCommand(gangstar.message.GmCommandReq) returns (gangstar.message.GmCommandResp);
+    // 查询玩家
+    rpc QueryPlayer(gangstar.message.QueryPlayerReq) returns (gangstar.message.QueryPlayerResp);
+    // 踢人下线
+    rpc KickPlayer(gangstar.message.KickPlayerReq) returns (gangstar.message.CommonResp);
+    // 封号
+    rpc BanPlayer(gangstar.message.BanPlayerReq) returns (gangstar.message.CommonResp);
+    // 禁言
+    rpc MutePlayer(gangstar.message.MutePlayerReq) returns (gangstar.message.CommonResp);
+    // 发放物品
+    rpc GrantItem(gangstar.message.GrantItemReq) returns (gangstar.message.CommonResp);
+    // 发放货币
+    rpc GrantCurrency(gangstar.message.GrantCurrencyReq) returns (gangstar.message.CommonResp);
+    // 全服公告
+    rpc ServerAnnounce(gangstar.message.ServerAnnounceReq) returns (gangstar.message.CommonResp);
+    // 获取服务器状态
+    rpc GetServerStatus(gangstar.message.ServerStatusReq) returns (gangstar.message.ServerStatusResp);
+}
+
+// ============================================================================
+// 服务类型枚举
+// ============================================================================
+
+enum ServiceType {
+    SERVICE_UNKNOWN = 0;
+    SERVICE_GATEWAY = 1;           // 网关服务
+    SERVICE_LOGIN = 2;             // 登录服务
+    SERVICE_LOBBY = 3;             // 大厅服务
+    SERVICE_SCENE = 4;             // 场景服务
+    SERVICE_BATTLE = 5;            // 战斗服务
+    SERVICE_MATCH = 6;             // 匹配服务
+    SERVICE_CHAT = 7;              // 聊天服务
+    SERVICE_LOGIC = 8;             // 逻辑/物品服务
+    SERVICE_GUILD = 9;             // 公会服务
+    SERVICE_MAIL = 10;             // 邮件服务
+    SERVICE_TASK = 11;             // 任务服务
+    SERVICE_SOCIAL = 12;           // 社交/好友服务
+    SERVICE_RANK = 13;             // 排行榜服务
+    SERVICE_TRADE = 14;            // 交易/拍卖行
+    SERVICE_ACTIVITY = 15;         // 活动服务
+    SERVICE_PAYMENT = 16;          // 支付服务
+    SERVICE_DB_PROXY = 17;         // 数据库代理
+    SERVICE_CENTER = 18;           // 跨服中心
+    SERVICE_GM = 19;               // GM管理服
+}

@@ -1,0 +1,164 @@
+// ============================================================================
+// tdb.proto
+// 表格数据库存储格式
+// 以强类型方式组织数据库表数据，直接引用GameData.proto中定义的数据结构
+// 每个表聚合核心数据对象和关联的子数据（通过map组织一对多关系）
+// ============================================================================
+
+syntax = "proto3";
+
+package gangstar.tdb;
+
+option cc_enable_arenas = true;
+
+// 引用GameData中定义的数据结构
+import "GameData.proto";
+
+// ============================================================================
+// 账号表
+// ============================================================================
+
+// 账号表容器 - 一个账号及其下所有角色
+message AccountTable {
+    gamedata.AccountData accountData = 1;                     // 账号基础数据
+    map<uint64, gamedata.PlayerData> playerData = 2;          // 账号下的玩家列表 player_id -> PlayerData（简要信息）
+}
+
+// ============================================================================
+// 玩家表
+// ============================================================================
+
+// 玩家完整数据表 - 单个玩家的所有关联数据
+message PlayerTable {
+    gamedata.PlayerData playerData = 1;                       // 玩家基础信息
+    gamedata.BagData bagData = 2;                             // 背包数据
+    gamedata.EquipData equipData = 3;                         // 装备数据
+    gamedata.FriendListData friendData = 4;                   // 好友列表
+    gamedata.PlayerQuestData questData = 5;                   // 任务数据
+    gamedata.CooldownData cooldownData = 6;                   // 技能CD数据
+    gamedata.SkillData skillData = 7;                         // 技能数据
+    gamedata.PlayerActivityData activityData = 8;             // 活动数据
+    gamedata.VipData vipData = 9;                             // VIP数据
+}
+
+// ============================================================================
+// 公会表
+// ============================================================================
+
+// 公会表容器 - 一个公会及其所有成员
+message GuildTable {
+    gamedata.GuildData guildData = 1;                         // 公会基础数据
+    map<uint64, gamedata.GuildMemberData> memberData = 2;     // 公会成员数据 player_id -> GuildMemberData
+    map<uint64, gamedata.GuildWarehouseItemData> warehouseData = 3;  // 公会仓库 item_uid -> GuildWarehouseItemData
+    map<uint32, uint32> techData = 4;                         // 公会科技 tech_id -> level
+}
+
+// ============================================================================
+// 邮件表
+// ============================================================================
+
+// 玩家邮箱容器 - 一个玩家的所有邮件
+message MailBoxTable {
+    uint64 ownerId = 1;                                       // 邮箱所属玩家ID
+    map<uint64, gamedata.MailData> mailData = 2;              // 邮件列表 mail_id -> MailData
+    uint32 lastRecvTime = 3;                                  // 最后收取邮件时间
+    uint32 unreadCount = 4;                                   // 未读邮件数量
+}
+
+// ============================================================================
+// 拍卖行表
+// ============================================================================
+
+// 拍卖行商品表
+message AuctionTable {
+    map<uint64, gamedata.AuctionItemData> items = 1;          // 拍卖商品列表 auction_id -> AuctionItemData
+    uint32 nextAuctionId = 2;                                 // 下一个拍卖ID（全局递增）
+}
+
+// ============================================================================
+// 排行榜表
+// ============================================================================
+
+// 排行榜数据表
+message RankTable {
+    map<uint32, gamedata.RankListData> rankLists = 1;         // 各排行榜 rank_type -> RankListData
+    uint32 lastSettleTime = 2;                                // 上次结算时间
+}
+
+// ============================================================================
+// 队伍表（临时数据，内存存储，可不持久化）
+// ============================================================================
+
+// 队伍数据
+message TeamTable {
+    map<uint64, gamedata.TeamData> teams = 1;                 // 队伍列表 team_id -> TeamData
+    uint64 nextTeamId = 2;                                    // 下一个队伍ID
+}
+
+// ============================================================================
+// 全局数据
+// ============================================================================
+
+// 全局服务器数据（单例）
+message GlobalTable {
+    uint64 nextPlayerId = 1;                                  // 下一个可用的玩家ID
+    uint64 nextGuildId = 2;                                   // 下一个可用的公会ID
+    uint64 nextMailId = 3;                                    // 下一个可用的邮件ID
+    uint64 nextItemId = 4;                                    // 下一个可用的物品ID
+    uint64 nextOrderId = 5;                                   // 下一个订单ID
+    uint64 nextTeamId = 6;                                    // 下一个队伍ID
+    uint32 serverStartTime = 7;                               // 服务器启动时间
+    uint32 serverId = 8;                                      // 服务器ID
+    map<string, string> serverConfig = 9;                     // 服务器配置参数
+    repeated gamedata.NoticeData notices = 10;                // 公告列表
+    uint32 currentActivityVersion = 11;                       // 当前活动版本号
+}
+
+// ============================================================================
+// 封禁表
+// ============================================================================
+
+// 封禁记录
+message BanTable {
+    map<uint64, gamedata.BanRecordData> accounts = 1;         // 账号封禁 record_id -> BanRecordData（按accountId索引）
+    map<uint64, gamedata.BanRecordData> players = 2;          // 玩家封禁 record_id -> BanRecordData（按playerId索引）
+}
+
+// ============================================================================
+// 充值订单表
+// ============================================================================
+
+// 订单数据表
+message OrderTable {
+    map<uint64, gamedata.OrderData> orders = 1;               // 订单列表 order_id -> OrderData
+    uint64 nextOrderId = 2;                                   // 下一个订单ID
+}
+
+// ============================================================================
+// 顶级数据库结构 - 完整数据库快照
+// ============================================================================
+
+// 数据库完整数据（用于全量保存/加载）
+message Database {
+    map<uint64, AccountTable> accounts = 1;                   // 账号表 account_id -> AccountTable
+    map<uint64, PlayerTable> players = 2;                     // 玩家表 player_id -> PlayerTable
+    map<uint64, GuildTable> guilds = 3;                       // 公会表 guild_id -> GuildTable
+    map<uint64, MailBoxTable> mailBoxes = 4;                  // 邮箱表 player_id -> MailBoxTable
+    AuctionTable auction = 5;                                 // 拍卖行表（单例）
+    RankTable ranks = 6;                                      // 排行榜表（单例）
+    GlobalTable globalData = 7;                               // 全局数据（单例）
+    BanTable bans = 8;                                        // 封禁表（单例）
+    OrderTable orders = 9;                                    // 订单表（单例）
+    uint32 dbVersion = 10;                                    // 数据库版本号
+    uint64 saveTime = 11;                                     // 保存时间戳
+}
+
+// ============================================================================
+// 保存类型枚举
+// ============================================================================
+
+enum SaveType {
+    SAVE_TYPE_NORMAL = 0;        // 普通保存（定时存盘）
+    SAVE_TYPE_URGENT = 1;        // 紧急保存（下线/关服）
+    SAVE_TYPE_INCREMENTAL = 2;   // 增量保存
+}

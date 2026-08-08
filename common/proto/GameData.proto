@@ -1,0 +1,219 @@
+// ============================================================================
+// GameData.proto
+// 数据库表结构定义
+// 用于描述存储在数据库中的数据表对应的字段结构
+// ============================================================================
+
+syntax = "proto3";
+
+package gangstar.gamedata;
+
+option cc_enable_arenas = true;
+
+// ============================================================================
+// 账号相关表
+// ============================================================================
+
+// 账号表
+message AccountData {
+    uint64 account_id = 1;          // 账号ID（主键）
+    string account_name = 2;        // 账号名
+    string password_hash = 3;       // 密码哈希
+    string email = 4;               // 邮箱
+    string phone = 5;               // 手机号
+    uint32 create_time = 6;         // 创建时间（Unix时间戳）
+    uint32 last_login_time = 7;     // 最后登录时间
+    string last_login_ip = 8;       // 最后登录IP
+    uint32 status = 9;              // 账号状态：0=正常，1=封禁，2=冻结
+    uint32 ban_until = 10;          // 封禁截止时间
+    string ban_reason = 11;         // 封禁原因
+}
+
+// ============================================================================
+// 玩家角色相关表
+// ============================================================================
+
+// 玩家基础信息表
+message PlayerData {
+    uint64 player_id = 1;           // 玩家ID（主键）
+    uint64 account_id = 2;          // 关联账号ID
+    string player_name = 3;         // 角色名
+    uint32 level = 4;               // 等级
+    uint64 exp = 5;                 // 经验值
+    uint32 vocation = 6;            // 职业：1=战士，2=法师，3=道士
+    uint32 gender = 7;              // 性别：0=男，1=女
+    uint32 create_time = 8;         // 创建时间
+    uint32 last_login_time = 9;     // 最后登录时间
+    uint32 last_logout_time = 10;   // 最后登出时间
+    
+    // 位置信息
+    uint32 scene_id = 11;           // 当前场景ID
+    float pos_x = 12;               // X坐标
+    float pos_y = 13;               // Y坐标
+    float pos_z = 14;               // Z坐标
+    float facing = 15;              // 朝向角度
+    
+    // 属性
+    uint64 hp = 16;                 // 当前生命值
+    uint64 hp_max = 17;             // 最大生命值
+    uint64 mp = 18;                 // 当前魔法值
+    uint64 mp_max = 19;             // 最大魔法值
+    uint64 gold = 20;               // 金币
+    uint64 diamond = 21;            // 钻石/元宝
+}
+
+// ============================================================================
+// 背包物品相关表
+// ============================================================================
+
+// 物品数据
+message ItemData {
+    uint64 item_id = 1;             // 物品唯一ID
+    uint32 item_template_id = 2;    // 物品模板ID
+    uint32 count = 3;               // 数量
+    uint32 position = 4;            // 背包位置
+    uint32 bind_type = 5;           // 绑定类型：0=不绑定，1=拾取绑定，2=装备绑定
+    uint32 expire_time = 6;         // 过期时间（0=永久）
+    
+    // 装备额外属性
+    uint32 enhance_level = 7;       // 强化等级
+    int32 attr_hp = 8;              // 生命加成
+    int32 attr_mp = 9;              // 魔法加成
+    int32 attr_attack = 10;         // 攻击加成
+    int32 attr_defense = 11;        // 防御加成
+}
+
+// 背包表
+message BagData {
+    uint64 player_id = 1;           // 玩家ID（主键）
+    uint32 bag_size = 2;            // 背包格子数
+    repeated ItemData items = 3;    // 物品列表
+}
+
+// ============================================================================
+// 装备相关表
+// ============================================================================
+
+// 装备栏
+message EquipData {
+    uint64 player_id = 1;           // 玩家ID（主键）
+    ItemData weapon = 2;            // 武器
+    ItemData helmet = 3;            // 头盔
+    ItemData armor = 4;             // 铠甲
+    ItemData belt = 5;              // 腰带
+    ItemData boots = 6;             // 靴子
+    ItemData necklace = 7;          // 项链
+    ItemData ring_left = 8;         // 左戒指
+    ItemData ring_right = 9;        // 右戒指
+    ItemData bracelet_left = 10;    // 左手镯
+    ItemData bracelet_right = 11;   // 右手镯
+}
+
+// ============================================================================
+// 社交相关表
+// ============================================================================
+
+// 好友数据
+message FriendData {
+    uint64 player_id = 1;           // 玩家ID
+    uint64 friend_id = 2;           // 好友ID
+    string friend_name = 3;         // 好友名
+    uint32 intimacy = 4;            // 亲密度
+    uint32 add_time = 5;            // 添加时间
+    uint32 online_status = 6;       // 在线状态
+}
+
+// 好友列表
+message FriendListData {
+    uint64 player_id = 1;           // 玩家ID（主键）
+    repeated FriendData friends = 2; // 好友列表
+    repeated uint64 blacklist = 3;  // 黑名单
+}
+
+// ============================================================================
+// 公会相关表
+// ============================================================================
+
+// 公会数据
+message GuildData {
+    uint64 guild_id = 1;            // 公会ID（主键）
+    string guild_name = 2;          // 公会名
+    uint64 leader_id = 3;           // 会长ID
+    string leader_name = 4;         // 会长名
+    uint32 level = 5;               // 公会等级
+    uint64 exp = 6;                 // 公会经验
+    uint64 funds = 7;               // 公会资金
+    uint32 member_count = 8;        // 成员数量
+    uint32 max_member = 9;          // 最大成员数
+    string announcement = 10;       // 公会公告
+    uint32 create_time = 11;        // 创建时间
+}
+
+// 公会成员数据
+message GuildMemberData {
+    uint64 guild_id = 1;            // 公会ID
+    uint64 player_id = 2;           // 玩家ID
+    string player_name = 3;         // 玩家名
+    uint32 position = 4;            // 职位：0=成员，1=副会长，2=会长
+    uint32 join_time = 5;           // 入会时间
+    uint64 contribution = 6;        // 贡献值
+    uint32 last_contribute_time = 7;// 最后贡献时间
+}
+
+// ============================================================================
+// 邮件相关表
+// ============================================================================
+
+// 邮件数据
+message MailData {
+    uint64 mail_id = 1;             // 邮件ID（主键）
+    uint64 sender_id = 2;           // 发送者ID（0=系统邮件）
+    string sender_name = 3;         // 发送者名
+    uint64 receiver_id = 4;         // 接收者ID
+    string title = 5;               // 邮件标题
+    string content = 6;             // 邮件内容
+    repeated ItemData attachments = 7; // 附件物品
+    uint64 gold_attach = 8;         // 附件金币
+    uint32 send_time = 9;           // 发送时间
+    uint32 read_time = 10;          // 阅读时间（0=未读）
+    uint32 expire_time = 11;        // 过期时间
+    uint32 status = 12;             // 状态：0=新邮件，1=已读，2=已领取附件，3=已删除
+}
+
+// ============================================================================
+// 任务相关表
+// ============================================================================
+
+// 任务数据
+message QuestData {
+    uint32 quest_id = 1;            // 任务模板ID
+    uint32 status = 2;              // 状态：0=未接，1=进行中，2=已完成，3=已提交
+    uint32 progress = 3;            // 任务进度
+    uint32 accept_time = 4;         // 接取时间
+    uint32 complete_time = 5;       // 完成时间
+}
+
+// 玩家任务列表
+message PlayerQuestData {
+    uint64 player_id = 1;           // 玩家ID（主键）
+    repeated QuestData accepted_quests = 2;  // 已接取任务
+    repeated uint32 completed_quests = 3;    // 已完成任务
+    repeated uint32 daily_quests = 4;        // 今日已完成日常任务
+    uint32 daily_reset_time = 5;     // 日常任务重置时间
+}
+
+// ============================================================================
+// 数据库操作通用结构
+// ============================================================================
+
+// 数据库操作结果
+message DBResult {
+    int32 code = 1;                 // 错误码：0=成功，其他=错误
+    string message = 2;             // 错误信息
+}
+
+// 分页查询参数
+message DBPageParams {
+    uint32 page = 1;                // 页码（从1开始）
+    uint32 page_size = 2;           // 每页数量
+}

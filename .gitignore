@@ -1,0 +1,51 @@
+# 构建目录
+build/
+build-*/
+out/
+bin/
+lib/
+*.dir/
+
+# 编译产物
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.so.*
+*.dylib
+*.dll
+*.exe
+*.pdb
+*.ilk
+*.exp
+
+# CMake生成文件
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+Makefile
+*.cmake
+!cmake/*.cmake
+
+# IDE文件
+.vs/
+.vscode/
+*.user
+*.suo
+*.sln
+*.vcxproj*
+*.xcodeproj
+*.xcworkspace
+
+# 临时文件
+*.log
+*.tmp
+*.swp
+*~
+.DS_Store
+Thumbs.db
+
+# 编译生成的头文件（如果有）
+# *.pb.h
+# *.pb.cc

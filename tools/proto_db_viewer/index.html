@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Proto DB Viewer - Protobuf数据库表查看器</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <div class="header-left">
+            <div class="logo">
+                <div class="logo-icon">📊</div>
+                <span>Proto DB Viewer</span>
+            </div>
+            <div id="loaded-files" class="hidden">
+                <!-- 文件标签动态插入 -->
+            </div>
+        </div>
+        <div class="header-right">
+            <div class="stats" id="stats">
+                <div class="stat-item">
+                    <span>表格:</span>
+                    <span class="stat-value" id="stat-tables">0</span>
+                </div>
+                <div class="stat-item">
+                    <span>记录:</span>
+                    <span class="stat-value" id="stat-records">0</span>
+                </div>
+            </div>
+            <div class="btn-group">
+                <button class="btn" id="btn-load-game-data" title="加载项目中的GameData.proto">
+                    📂 加载GameData.proto
+                </button>
+                <button class="btn btn-primary" id="btn-export-all" disabled>
+                    📤 全部导出
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- App Container -->
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <span>📋 数据表</span>
+                <button class="btn btn-sm" id="btn-add-sample" disabled>+ 示例数据</button>
+            </div>
+            <div class="table-list" id="table-list">
+                <div class="empty-state" id="sidebar-empty">
+                    <div class="empty-state-icon">📁</div>
+                    <div class="empty-state-text">拖拽.proto文件到此处开始</div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content" id="main-content">
+            <!-- Drop Zone (initial state) -->
+            <div class="drop-zone" id="drop-zone">
+                <div class="drop-zone-icon">📦</div>
+                <div class="drop-zone-title">拖拽 .proto 文件到此处</div>
+                <div class="drop-zone-subtitle">或者点击选择文件，支持解析Protocol Buffers定义文件</div>
+                <button class="btn btn-primary" id="btn-select-file">选择文件</button>
+                <input type="file" id="file-input" accept=".proto" multiple style="display:none">
+                <div class="drop-zone-formats">
+                    支持 proto2 / proto3 语法 &nbsp;|&nbsp; 自动识别数据库表结构 &nbsp;|&nbsp; 支持数据增删改查
+                </div>
+            </div>
+
+            <!-- Data View (after loading) -->
+            <div id="data-view" class="hidden" style="display:flex;flex-direction:column;height:100%;">
+                <!-- Toolbar -->
+                <div class="toolbar">
+                    <div class="toolbar-left">
+                        <div class="current-table">
+                            <strong class="current-table-name" id="current-table-name"></strong>
+                            <span class="current-table-comment" id="current-table-comment"></span>
+                        </div>
+                    </div>
+                    <div class="toolbar-right">
+                        <div class="search-box">
+                            <span class="search-icon">🔍</span>
+                            <input type="text" class="search-input" id="search-input" placeholder="搜索记录...">
+                        </div>
+                        <button class="btn btn-success btn-sm" id="btn-add-row">+ 新增</button>
+                        <button class="btn btn-sm" id="btn-clear-table">清空</button>
+                        <button class="btn btn-sm" id="btn-export-sql">SQL</button>
+                        <button class="btn btn-sm" id="btn-export-json">JSON</button>
+                    </div>
+                </div>
+
+                <!-- Tabs -->
+                <div class="tabs">
+                    <div class="tab active" data-tab="data">📋 数据浏览</div>
+                    <div class="tab" data-tab="schema">🏗️ 表结构</div>
+                </div>
+
+                <!-- Data Tab -->
+                <div id="tab-data" class="data-grid-wrapper" style="margin:0;border-radius:0;box-shadow:none;">
+                    <table class="data-grid" id="data-grid">
+                        <thead>
+                            <tr id="grid-header"></tr>
+                        </thead>
+                        <tbody id="grid-body"></tbody>
+                    </table>
+                </div>
+
+                <!-- Schema Tab -->
+                <div id="tab-schema" class="schema-info hidden">
+                    <!-- Schema content dynamically inserted -->
+                </div>
+
+                <!-- Pagination -->
+                <div class="pagination" id="pagination">
+                    <div class="pagination-info" id="pagination-info"></div>
+                    <div class="pagination-controls" id="pagination-controls"></div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Export Modal -->
+    <div class="modal-overlay" id="export-modal">
+        <div class="modal">
+            <div class="modal-header">
+                <span class="modal-title" id="export-modal-title">导出</span>
+                <button class="modal-close" id="modal-close">×</button>
+            </div>
+            <div class="modal-body">
+                <textarea class="export-textarea" id="export-textarea" readonly></textarea>
+            </div>
+            <div class="modal-footer">
+                <button class="btn" id="modal-copy">📋 复制</button>
+                <button class="btn btn-primary" id="modal-download">💾 下载</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div class="toast-container" id="toast-container"></div>
+
+    <!-- Hidden file input for multiple file selection -->
+    <input type="file" id="file-input-multi" accept=".proto" multiple style="display:none">
+
+    <!-- Scripts -->
+    <script src="js/proto-parser.js"></script>
+    <script src="js/database.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>
